@@ -62,8 +62,9 @@ def probe(model):
         report.update(connection_status="timeout", error="超过探测时限，未收到可验证响应。")
         reply = None
     except engine.ModelError as error:
-        status = {"http": "http_error", "response": "invalid_response", "transport": "connection_failed"}
-        report.update(connection_status=status.get(error.kind, "failed"), http_status=error.http_status, error=str(error))
+        status = {"http_error": "http_error", "connection_error": "connection_failed", "request_timeout": "timeout"}
+        report.update(connection_status=status.get(error.kind, "invalid_response"), http_status=error.http_status,
+                      error_type=error.kind, error=str(error))
         reply = None
     except Exception:
         report.update(connection_status="failed", error="接口探测执行失败。")

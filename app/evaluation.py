@@ -353,17 +353,26 @@ def aggregate(cases):
     }
 
 
-def run_suite(model, split, case_file=CASE_FILE):
+def run_suite(model, split, case_file=CASE_FILE, *, case_ids=()):
     contents = case_file.read_bytes()
     suite = json.loads(contents)
+    cases = [case for case in suite["cases"] if split in ("all", case["split"])]
+    if case_ids:
+        requested_ids = set(case_ids)
+        allowed_ids = {case["id"] for case in cases}
+        invalid_ids = sorted(requested_ids - allowed_ids)
+        if invalid_ids:
+            raise ValueError("指定案例不存在或不属于所选切分：" + "、".join(invalid_ids))
+        cases = [case for case in cases if case["id"] in requested_ids]
+    if not cases:
+        raise ValueError("指定的 Eval 切分没有案例。")
     # Keep all answer-bearing content out of execute_case and its closures.
     dataset = {key: suite[key] for key in ("seed", "monitoring", "budget")}
-    results = [evaluate_case(case, dataset, model) for case in suite["cases"] if split in ("all", case["split"])]
-    if not results:
-        raise ValueError("指定的 Eval 切分没有案例。")
+    results = [evaluate_case(case, dataset, model) for case in cases]
     return {
         "schema_version": suite["schema_version"], "generated_at": datetime.now(timezone.utc).isoformat(),
         "data_mode": suite["data_mode"], "model_mode": model.mode, "model_id": getattr(model, "name", None), "split": split,
+        **({"selected_case_ids": [case["id"] for case in cases]} if case_ids else {}),
         "case_file": case_file.name, "case_file_sha256": hashlib.sha256(contents).hexdigest(),
         "scope": "使用工作台的监控与诊断引擎，对预选案例验证诊断资格、工具路径、证据、边界及历史修正。整池排序和周期共享预算由服务层测试覆盖。",
         "measurement_notes": [
@@ -384,11 +393,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="亚马逊 CVR 诊断离线案例评估")
     parser.add_argument("--mode", choices=("fixture", "llm"), required=True)
     parser.add_argument("--split", choices=(*SPLITS, "all"), default="all")
+    parser.add_argument("--case-id", action="append", default=[], help="仅执行指定案例，可重复传入。")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         model = select_model(args.mode)
-        report = run_suite(model, args.split)
+        report = run_suite(model, args.split, case_ids=args.case_id)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     except (OSError, ValueError) as error:

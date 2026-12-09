@@ -8,10 +8,12 @@ import queue
 import re
 import threading
 import time
+from base64 import b64encode, urlsafe_b64encode
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from http.client import HTTPException, IncompleteRead
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -98,10 +100,16 @@ anomaly.status 为 normal 时按经营复核处理，避免称为转化异常。
 class ModelError(Exception):
     """An error carrying a message safe to store in a trace."""
 
-    def __init__(self, message, *, kind="response", http_status=None):
+    def __init__(self, message, *, kind="model_protocol", http_status=None, metadata=None, retryable=None):
         super().__init__(message)
         self.kind = kind
         self.http_status = http_status
+        self.metadata = metadata or {}
+        if retryable is None:
+            retryable = kind in {"connection_error", "request_timeout", "response_structure", "empty_content",
+                                 "json_syntax", "output_truncated", "json_schema"} or (
+                kind == "http_error" and http_status in {408, 429, 500, 502, 503, 504})
+        self.retryable = retryable
 
 
 class DeadlineExceeded(Exception):
@@ -136,6 +144,7 @@ class ModelReply:
     model: str | None = None
     finish_reason: str | None = None
     total_tokens: int | None = None
+    metadata: dict | None = None
 
 
 def nonnegative_decimal(value) -> Decimal:
@@ -143,6 +152,146 @@ def nonnegative_decimal(value) -> Decimal:
     if not number.is_finite() or number < 0:
         raise ValueError("预算和单价必须是有限的非负数。")
     return number
+
+
+MAX_RESPONSE_BYTES = 1_048_576
+_QWEN_AGENT_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "agent_decision",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "decision": {"type": "string", "enum": ["investigate", "finish"]},
+                "dimension": {"type": "string"},
+                "basis": {"type": "string"},
+                "hypotheses": {"type": "array", "items": {"type": "string"}},
+                "candidates": {"type": "array", "items": {"type": "object"}},
+                "open_questions": {"type": "array", "items": {"type": "object"}},
+                "actions": {"type": "array"},
+                "stop": {"type": "object"},
+                "partial": {"type": "boolean"},
+            },
+            "required": ["decision"],
+            "additionalProperties": False,
+            "if": {"properties": {"decision": {"const": "investigate"}}},
+            "then": {"required": ["dimension"]},
+            "else": {"required": ["candidates", "open_questions"]},
+        },
+    },
+}
+_QWEN_AGENT_FORMAT_BYTES = len(json.dumps(_QWEN_AGENT_FORMAT).encode("utf-8"))
+_QWEN_COMPACT_OUTPUT = (
+    "\n输出紧凑的单行 JSON，不要缩进、Markdown 或额外字段。candidates 中每个维度只出现一次，"
+    "同一候选的 claims 中每个 evidence_id 只出现一次。保留所有相关证据引用以及必需的 claims 字段、"
+    "停止依据、必要问题和行动建议的六项排序因素。"
+)
+_PREVIEW_KEYS = frozenset({"choices", "message", "content", "finish_reason", "model", "usage", "prompt_tokens",
+                           "completion_tokens", "total_tokens", "decision", "dimension", "basis", "hypotheses",
+                           "candidates", "claims", "evidence_id", "metric", "current", "reference", "comparison",
+                           "signal", "open_questions", "topic", "actions", "intent", "reason", "evidence_ids",
+                           "rank", "ranking_factors", "decisive_factors", "tradeoff", "stop", "deferred", "proof_id",
+                           "partial", "error", "code"})
+_PREVIEW_TOKEN = re.compile(r'"(?:\\.|[^"\\])*(?:"|\\?$)|[{}\[\]:,`]|\s+|[^"{}\[\]:,`\s]+', re.S)
+_FINISH_REASONS = {"stop", "length", "content_filter", "tool_calls", "function_call"}
+
+
+def _response_preview(content: str, position: int | None = None) -> str:
+    """Render a small slice with only a fixed vocabulary and JSON punctuation."""
+    start = max(0, position - 90) if position is not None else 0
+    fragment = content[start:start + 180]
+    preview = []
+    for match in _PREVIEW_TOKEN.finditer(fragment):
+        token = match.group()
+        next_character = fragment[match.end():].lstrip()[:1]
+        if token[:1] == '"' and token[1:-1] in _PREVIEW_KEYS and token[-1:] == '"' and next_character == ":":
+            preview.append(token)
+        elif token in "{}[]:,`":
+            preview.append(token)
+        elif token.isspace():
+            preview.append(" ")
+        elif not preview or preview[-1] != "<redacted>":
+            preview.append("<redacted>")
+    return ("…" if start else "") + "".join(preview)[:500] + ("…" if len(content) > start + 180 else "")
+
+
+class _StrictJSONError(ValueError):
+    pass
+
+
+def _unique_members(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise _StrictJSONError("duplicate_member")
+        result[key] = value
+    return result
+
+
+def _finite_float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise _StrictJSONError("non_finite_number")
+    return number
+
+
+def _invalid_constant(_):
+    raise _StrictJSONError("invalid_constant")
+
+
+def _json_load(content):
+    return json.loads(content, object_pairs_hook=_unique_members, parse_float=_finite_float,
+                      parse_constant=_invalid_constant)
+
+
+def _shape_error(item, path, fields):
+    if not isinstance(item, dict):
+        return path
+    for name, expected in fields.items():
+        value = item.get(name)
+        if type(value) not in expected or (type(value) is str and not value.strip()):
+            return f"{path}.{name}"
+    return None
+
+
+def _agent_schema_error(decision):
+    kind = decision.get("decision")
+    if kind == "investigate":
+        return _shape_error(decision, "$", {"dimension": (str,)})
+    if kind != "finish":
+        return "$.decision"
+    error = _shape_error(decision, "$", {"candidates": (list,), "open_questions": (list,)})
+    if error:
+        return error
+    for index, candidate in enumerate(decision["candidates"]):
+        path = f"$.candidates[{index}]"
+        error = _shape_error(candidate, path, {"dimension": (str,), "claims": (list,)})
+        if error:
+            return error
+        for claim_index, claim in enumerate(candidate["claims"]):
+            error = _shape_error(claim, f"{path}.claims[{claim_index}]",
+                                 {"evidence_id": (str,), "metric": (str,), "current": (int, float),
+                                  "reference": (int, float), "comparison": (str,), "signal": (str,)})
+            if error:
+                return error
+    for index, question in enumerate(decision["open_questions"]):
+        error = _shape_error(question, f"$.open_questions[{index}]", {"dimension": (str,), "topic": (str,)})
+        if error:
+            return error
+    if "partial" in decision and type(decision["partial"]) is not bool:
+        return "$.partial"
+    if "stop" in decision:
+        error = _shape_error(decision["stop"], "$.stop", {"deferred": (list,)})
+        if error:
+            return error
+        for index, deferral in enumerate(decision["stop"]["deferred"]):
+            error = _shape_error(deferral, f"$.stop.deferred[{index}]",
+                                 {"dimension": (str,), "reason": (str,), "proof_id": (str,)})
+            if error:
+                return error
+    # Keep action proposals subject to the existing per-item verifier and fallback metrics.
+    return None
 
 
 class CompatibleModel:
@@ -166,6 +315,9 @@ class CompatibleModel:
         self.enable_thinking = enable_thinking
         self._api_key = api_key.strip()
         self._url = base_url if base_url.endswith("/chat/completions") else base_url + "/chat/completions"
+        key = self._api_key.encode()
+        self._private_values = tuple({self._api_key, self._url, base_url, url.hostname,
+                                      b64encode(key).decode().rstrip("="), urlsafe_b64encode(key).decode().rstrip("=")})
         self._input_rate = nonnegative_decimal(input_usd_per_million)
         self._output_rate = nonnegative_decimal(output_usd_per_million)
 
@@ -176,8 +328,19 @@ class CompatibleModel:
             {"role": "user", "content": json.dumps(state, ensure_ascii=False, separators=(",", ":"))},
         ]
 
+    def _agent_messages(self, state: dict) -> list[dict]:
+        messages = self.messages(state)
+        if self.name == "qwen4-max":
+            messages[0]["content"] += _QWEN_COMPACT_OUTPUT
+        return messages
+
     def quote(self, state: dict, max_output_tokens: int) -> Quote:
-        return self.quote_messages(self.messages(state), max_output_tokens)
+        quote = self.quote_messages(self._agent_messages(state), max_output_tokens)
+        if self.name != "qwen4-max":
+            return quote
+        # Reserve the UTF-8 schema bytes conservatively in case the provider meters them as input.
+        return Quote(quote.input_bound + _QWEN_AGENT_FORMAT_BYTES, quote.output_bound,
+                     quote.input_rate, quote.output_rate)
 
     def quote_messages(self, messages: list[dict], max_output_tokens: int) -> Quote:
         # UTF-8 byte count bounds byte-level tokenization. Include room for chat framing.
@@ -186,14 +349,32 @@ class CompatibleModel:
         return Quote(input_bound, max_output_tokens, self._input_rate, self._output_rate)
 
     def complete(self, state: dict, max_output_tokens: int, timeout: float) -> ModelReply:
-        return self.complete_messages(self.messages(state), max_output_tokens, timeout)
+        return self._complete_messages(self._agent_messages(state), max_output_tokens, timeout, agent_decision=True)
 
     def complete_messages(self, messages: list[dict], max_output_tokens: int, timeout: float) -> ModelReply:
+        return self._complete_messages(messages, max_output_tokens, timeout, agent_decision=False)
+
+    def _complete_messages(self, messages: list[dict], max_output_tokens: int, timeout: float, *,
+                           agent_decision: bool) -> ModelReply:
+        started = time.monotonic()
+        compact_output = agent_decision and self.name == "qwen4-max"
+        response_format = _QWEN_AGENT_FORMAT if compact_output else {"type": "json_object"}
+        metadata = {"request_model": self._reply_identifier(self.name, self._private_values), "response_model": None,
+                    "finish_reason": None, "content_length": None, "max_completion_tokens": max_output_tokens,
+                    "response_format": response_format["type"], "compact_output": compact_output, "input_tokens": None,
+                    "output_tokens": None, "total_tokens": None}
+
+        def failure(kind, message, *, status=None, preview=None, position=None, **details):
+            trace = {**metadata, **details, "elapsed_seconds": round(time.monotonic() - started, 4)}
+            if preview is not None:
+                trace["response_preview"] = _response_preview(preview, position)
+            return ModelError(message, kind=kind, http_status=status, metadata=trace)
+
         payload = {
             "model": self.name,
             "messages": messages,
             "max_completion_tokens": max_output_tokens,
-            "response_format": {"type": "json_object"},
+            "response_format": response_format,
             "stream": False,
         }
         if self.enable_thinking is not None:
@@ -205,34 +386,103 @@ class CompatibleModel:
         })
         try:
             with build_opener(NoRedirect()).open(request, timeout=timeout) as response:
-                data = response.read(1_048_577)
+                data = response.read(MAX_RESPONSE_BYTES + 1)
         except HTTPError as error:
-            error.close()
-            raise ModelError(f"模型接口返回 HTTP {error.code}。", kind="http", http_status=error.code) from None
-        except (URLError, OSError, ValueError):
-            raise ModelError("模型接口连接失败或请求超时。", kind="transport") from None
-        if len(data) > 1_048_576:
-            raise ModelError("模型响应超过大小限制。", http_status=200)
+            try:
+                preview = error.read(180).decode("utf-8", errors="replace") or None
+            except (OSError, ValueError, HTTPException):
+                preview = None
+            finally:
+                error.close()
+            raise failure("http_error", f"模型接口返回 HTTP {error.code}。", status=error.code, preview=preview) from None
+        except (URLError, OSError, HTTPException) as error:
+            reason = error.reason if isinstance(error, URLError) else error
+            if isinstance(reason, TimeoutError):
+                raise failure("request_timeout", "模型接口请求超时。") from None
+            preview = reason.partial[:180].decode("utf-8", errors="replace") if isinstance(reason, IncompleteRead) else None
+            raise failure("connection_error", "模型接口网络连接失败。", preview=preview) from None
+        except ValueError:
+            raise failure("model_protocol", "模型接口请求协议无效。") from None
+        if len(data) > MAX_RESPONSE_BYTES:
+            raise failure("response_structure", "模型响应超过大小限制。", status=200,
+                          response_bytes=len(data), preview=data[:180].decode("utf-8", errors="replace"))
         try:
-            completion = json.loads(data)
-            choice = completion["choices"][0]
-            content = choice["message"]["content"]
-            decision = json.loads(content)
-            usage = completion.get("usage") or {}
-            if not isinstance(decision, dict) or not isinstance(usage, dict):
-                raise TypeError
-        except (KeyError, ValueError, TypeError, IndexError):
-            raise ModelError("模型接口没有返回有效的 JSON 决策。", http_status=200) from None
-        if self._api_key in json.dumps(completion, ensure_ascii=False) or self._api_key in json.dumps(decision, ensure_ascii=False):
-            raise ModelError("模型响应包含凭据信息，已拒绝该响应。", http_status=200)
-        return ModelReply(decision, usage.get("prompt_tokens"), usage.get("completion_tokens"),
-                          model=self._reply_identifier(completion.get("model")),
-                          finish_reason=self._reply_identifier(choice.get("finish_reason")),
-                          total_tokens=usage.get("total_tokens"))
+            completion = _json_load(data)
+        except json.JSONDecodeError as error:
+            raise failure("response_structure", "模型接口响应封装不是有效 JSON。", status=200,
+                          preview=error.doc, position=error.pos, json_error_position=error.pos,
+                          json_error_line=error.lineno, json_error_column=error.colno) from None
+        except (ValueError, RecursionError):
+            raise failure("response_structure", "模型接口响应封装无法解码。", status=200,
+                          preview=data[:180].decode("utf-8", errors="replace")) from None
+
+        choices = completion.get("choices") if isinstance(completion, dict) else None
+        choice = choices[0] if isinstance(choices, list) and choices else None
+        message = choice.get("message") if isinstance(choice, dict) else None
+        raw_finish = choice.get("finish_reason") if isinstance(choice, dict) else None
+        finish_reason = (raw_finish if isinstance(raw_finish, str) and raw_finish in _FINISH_REASONS else
+                         "other" if raw_finish is not None else None)
+        if isinstance(completion, dict):
+            metadata["response_model"] = self._reply_identifier(completion.get("model"), self._private_values)
+        metadata["finish_reason"] = finish_reason
+        usage = completion.get("usage") if isinstance(completion, dict) else None
+        if isinstance(usage, dict):
+            for field, provider_field in (("input_tokens", "prompt_tokens"), ("output_tokens", "completion_tokens"),
+                                          ("total_tokens", "total_tokens")):
+                value = usage.get(provider_field)
+                metadata[field] = value if type(value) is int and value >= 0 else None
+        content = message.get("content") if isinstance(message, dict) else None
+        metadata["content_length"] = len(content) if isinstance(content, str) else None
+        preview = content if isinstance(content, str) else data[:180].decode("utf-8", errors="replace")
+        if finish_reason == "length":
+            # A syntax error or dangling delimiter alone does not establish server truncation.
+            try:
+                if isinstance(content, str) and content.strip():
+                    _json_load(content)
+            except json.JSONDecodeError as error:
+                raise failure("output_truncated", "模型服务报告达到输出长度上限。", status=200, preview=content,
+                              position=error.pos, json_error_position=error.pos, json_error_line=error.lineno,
+                              json_error_column=error.colno) from None
+            except (ValueError, RecursionError):
+                pass
+            raise failure("output_truncated", "模型服务报告达到输出长度上限。", status=200, preview=preview)
+        if finish_reason not in (None, "stop"):
+            raise failure("model_protocol", "模型服务返回了不适用的结束原因。", status=200, preview=preview)
+        if (not isinstance(message, dict) or "content" not in message or
+                (content is not None and not isinstance(content, str)) or (usage is not None and not isinstance(usage, dict))):
+            raise failure("response_structure", "模型接口响应结构缺少所需字段或字段类型无效。", status=200,
+                          preview=preview)
+        if content is None or not content.strip():
+            raise failure("empty_content", "模型接口返回空 content。", status=200, preview=preview)
+        if any(value in content for value in self._private_values):
+            raise failure("model_protocol", "模型响应包含敏感配置，已拒绝。", status=200)
+        try:
+            decision = _json_load(content)
+        except json.JSONDecodeError as error:
+            raise failure("json_syntax", "模型 content 的 JSON 语法无效。", status=200,
+                          preview=content, position=error.pos, json_error_position=error.pos,
+                          json_error_line=error.lineno, json_error_column=error.colno) from None
+        except _StrictJSONError as error:
+            raise failure("json_syntax", "模型 content 违反严格 JSON 规则。", status=200, preview=content,
+                          json_error_detail=str(error)) from None
+        except (ValueError, RecursionError):
+            raise failure("json_syntax", "模型 content 超过 JSON 解析限制。", status=200, preview=content) from None
+        schema_path = "$" if not isinstance(decision, dict) else _agent_schema_error(decision) if agent_decision else None
+        if schema_path is not None:
+            raise failure("json_schema", "模型 JSON 未满足响应结构要求。", status=200, preview=content,
+                          schema_path=schema_path)
+        if any(value in json.dumps(decision, ensure_ascii=False) for value in self._private_values):
+            raise failure("model_protocol", "模型响应包含敏感配置，已拒绝。", status=200)
+        metadata["elapsed_seconds"] = round(time.monotonic() - started, 4)
+        return ModelReply(decision, metadata["input_tokens"], metadata["output_tokens"],
+                          model=metadata["response_model"], finish_reason=finish_reason,
+                          total_tokens=metadata["total_tokens"], metadata=metadata)
 
     @staticmethod
-    def _reply_identifier(value):
-        if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", value):
+    def _reply_identifier(value, private_values=()):
+        if (isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,95}", value)
+                and not value.lower().startswith(("sk-", "ghp_", "github_pat_", "eyj"))
+                and not any(private in value for private in private_values)):
             return value
         return None
 
@@ -663,6 +913,7 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
     calls = input_tokens = output_tokens = 0
     missing_usage = False
     provider_overage = None
+    retry_of = None
     queried, failures, evidence, trace = [], [], [], []
     historical = prior_hypotheses(previous)
     diagnosis_scope = "exploratory" if anomaly.get("status") == "normal" else "anomaly"
@@ -690,8 +941,11 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
     while calls < model_limit:
         if time.monotonic() >= deadline:
             stop_reason = "已达到诊断时间上限。"
+            if retry_of is not None:
+                emit("model_retry_skipped", stop_reason, retry_of=retry_of, reason="deadline")
             break
         available = [dimension for dimension in DIMENSIONS if dimension not in queried] if len(queried) < tool_limit else []
+        stage = "synthesis" if not available else "followup" if queried else "initial_plan"
         state = {"anomaly": current, "prior_hypotheses": historical, "queried": queried.copy(),
                  "evidence": evidence.copy(), "available_dimensions": available,
                  "remaining_model_calls": model_limit - calls - 1, "preflight": preflight,
@@ -700,46 +954,83 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
         quote = model.quote(state, output_limit)
         if cost + quote.total > cost_limit:
             stop_reason = "下一次模型请求的费用预留超过诊断预算。"
+            if retry_of is not None:
+                emit("model_retry_skipped", stop_reason, retry_of=retry_of, reason="cost_budget", stage=stage)
             break
         calls += 1
         reserved_cost += quote.total
-        emit("model_request", "请求 Agent 更新调查计划。", call=calls, reserved_usd=float(quote.total))
+        request_model = CompatibleModel._reply_identifier(getattr(model, "name", None),
+                                                          getattr(model, "_private_values", ()))
+        if retry_of is not None:
+            emit("model_retry", "在剩余预算内重试同一调查阶段。", call=calls, retry_of=retry_of, stage=stage)
+        emit("model_request", "请求 Agent 更新调查计划。", call=calls, reserved_usd=float(quote.total),
+             request_model=request_model, max_completion_tokens=output_limit, stage=stage, retry_of=retry_of)
+        attempt_start = time.monotonic()
+        reply = error = None
         try:
             reply = run_before(deadline, lambda remaining: model.complete(state, output_limit, remaining))
         except DeadlineExceeded:
-            cost += quote.total
-            missing_usage = True
-            stop_reason = "模型调用达到诊断时间上限。"
-            break
-        except Exception as error:
-            cost += quote.total
-            missing_usage = True
-            status = "failed"
-            stop_reason = str(error) if isinstance(error, ModelError) else "模型调用失败。"
-            emit("warning", stop_reason)
-            break
+            error = ModelError("模型调用达到诊断时间上限。", kind="request_timeout", retryable=False)
+        except ModelError as exc:
+            error = exc
+        except Exception:
+            error = ModelError("模型调用出现未分类的协议异常。", kind="model_protocol", retryable=False)
 
-        reported = isinstance(reply, ModelReply) and all(type(value) is int and value >= 0
-                                                          for value in (reply.input_tokens, reply.output_tokens))
-        if isinstance(reply, ModelReply) and model.mode == "llm":
-            total = reply.total_tokens if type(reply.total_tokens) is int and reply.total_tokens >= 0 else None
-            emit("model_response", "收到模型 JSON 响应。", call=calls, model=reply.model,
-                 finish_reason=reply.finish_reason, input_tokens=reply.input_tokens if reported else None,
-                 output_tokens=reply.output_tokens if reported else None, total_tokens=total)
+        meta = error.metadata if error is not None else (reply.metadata if isinstance(reply, ModelReply) else None)
+        measurement = {"request_model": request_model, "response_model": None, "finish_reason": None,
+                       "content_length": None, "max_completion_tokens": output_limit,
+                       "input_tokens": None, "output_tokens": None, "total_tokens": None,
+                       "request_elapsed_seconds": round(time.monotonic() - attempt_start, 4), **(meta or {})}
+        if isinstance(reply, ModelReply):
+            measurement.update(response_model=reply.model, finish_reason=reply.finish_reason,
+                               input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
+                               total_tokens=reply.total_tokens)
+        read, written = (measurement[key] for key in ("input_tokens", "output_tokens"))
+        reported = all(type(value) is int and value >= 0 for value in (read, written))
+        overage = reported and (read > quote.input_bound or written > quote.output_bound)
         if reported:
-            input_tokens += reply.input_tokens
-            output_tokens += reply.output_tokens
-            if reply.input_tokens > quote.input_bound or reply.output_tokens > quote.output_bound:
-                cost += quote.total
-                provider_overage = float(quote.cost(reply.input_tokens, reply.output_tokens))
-                status = "failed"
-                stop_reason = "模型服务报告的计量超出本次请求预留，已停止继续调用。"
-                emit("warning", stop_reason, provider_reported_call_cost_usd=provider_overage)
-                break
-            cost += quote.cost(reply.input_tokens, reply.output_tokens)
+            input_tokens += read
+            output_tokens += written
+            cost += quote.total if overage else quote.cost(read, written)
         else:
             missing_usage = True
             cost += quote.total
+        if overage:
+            provider_overage = float(quote.cost(read, written))
+        if error is not None:
+            emit("model_error", str(error), call=calls, stage=stage, retry_of=retry_of,
+                 error_type=error.kind, retryable=error.retryable and not overage, http_status=error.http_status,
+                 **measurement)
+        if overage:
+            status = "failed"
+            stop_reason = "模型服务报告的计量超出本次请求预留，已停止继续调用。"
+            emit("model_error", stop_reason, call=calls, stage=stage, retry_of=retry_of, error_type="model_protocol",
+                 retryable=False, violation="usage_out_of_bounds", provider_reported_call_cost_usd=provider_overage,
+                 **measurement)
+            break
+        if error is not None:
+            status_on_failure = "partial" if evidence else "failed"
+            if time.monotonic() >= deadline:
+                status = "limited" if error.kind == "request_timeout" else status_on_failure
+                if error.retryable:
+                    emit("model_retry_skipped", "时间预算不足，未发送重试请求。", call=calls, stage=stage, reason="deadline")
+            elif not error.retryable:
+                status = status_on_failure
+            elif retry_of is not None:
+                status = status_on_failure
+                emit("model_retry_skipped", "该调查阶段的响应已重试一次。", call=calls, stage=stage, reason="retry_limit")
+            elif calls >= model_limit:
+                status = "limited"
+                emit("model_retry_skipped", "模型调用次数预算已用完。", call=calls, stage=stage, reason="model_budget")
+            else:
+                retry_of = calls
+                continue
+            stop_reason = str(error)
+            break
+        retry_of = None
+        if isinstance(reply, ModelReply) and model.mode == "llm":
+            emit("model_response", "收到通过结构校验的模型响应。", call=calls, stage=stage,
+                 model=measurement["response_model"], **measurement)
         decision = reply.decision if isinstance(reply, ModelReply) and isinstance(reply.decision, dict) else {}
         if (decision.get("decision") == "finish" and isinstance(decision.get("candidates"), list)
                 and isinstance(decision.get("open_questions"), list)):
