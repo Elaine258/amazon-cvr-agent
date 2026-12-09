@@ -71,11 +71,64 @@ Routing Eval、Path Eval 和边界处理均为 4/4，Evidence Eval 为 3/3。低
 
 脱敏检查覆盖凭据、真实端点、工作空间标识及个人信息。归档记录保留原有逐例结果、调用与证据、建议及排序、兜底来源、Token、费用和耗时。 [接口测试结果](docs/eval/qwen4-max/calibration/qwen4-max-interface.json) · [校准集原始报告](docs/eval/qwen4-max/calibration/eval-qwen4-max-calibration.json) · [完整 Agent Trace](docs/eval/qwen4-max/calibration/trace-qwen4-max-calibration.json)
 
-真实回归集、留出集与最终产品验收仍待完成，由 Issue #5 跟踪。 [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5)
+## Qwen4-Max 完整真实模型 Eval 基线
+
+2026-12-09 在原有 `qwen4-max`、`enable_thinking=false`、Prompt、业务规则和预算下，分别实跑了 9 个回归案例和 6 个留出案例。三组汇总沿用此前的 4 个真实校准结果。各组使用同一 `eval_cases.json` SHA-256 `4296741ace448ea27f4c09ae334c1c891ed4228fb7889f3e78cdaf4e29293ca8`。默认单次诊断上限为 30 秒、USD 0.10、7 次模型调用和 5 次工具调用。案例继续使用数据集原有预算覆盖值。独立接口探测单列在上节。
+
+| 数据集 | 案例通过 | Routing | Evidence | Path | Boundary | History |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 校准 | 4/4 | 4/4 | 3/3 | 4/4 | 4/4 | 不适用 |
+| 回归 | 5/9 | 7/9 | 3/6 | 5/9 | 5/9 | 0/2 |
+| 留出 | 1/6 | 2/6 | 2/6 | 2/6 | 2/6 | 不适用 |
+| 合计 | **10/19** | **13/19** | **8/15** | **11/19** | **11/19** | **0/2** |
+
+每项分母为适用该项检查的案例数。逐例的五项评分、期望与实测差异、证据分析、完整事件和最终建议可在对应归档中查阅。 [校准报告](docs/eval/qwen4-max/calibration/eval-qwen4-max-calibration.json) · [回归报告](docs/eval/qwen4-max/regression/eval-qwen4-max-regression.json) · [回归 Trace](docs/eval/qwen4-max/regression/trace-qwen4-max-regression.json) · [留出报告](docs/eval/qwen4-max/holdout/eval-qwen4-max-holdout.json) · [留出 Trace](docs/eval/qwen4-max/holdout/trace-qwen4-max-holdout.json)
+
+### 行动建议、调查和停止
+
+| 数据集 | 模型提案通过 | 提案拒绝原因 | 规则兜底占最终建议 | 实际工具调用 | 无效或超预算调查请求 | 获准提前停止 / 被拒停止请求 | 预算停止 |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 校准 | 3/7（42.86%） | `unverified_intent` 4 | 2/5（40.00%） | 11 | 1 | 0 / 0 | 1 |
+| 回归 | 4/9（44.44%） | `unverified_intent` 4、`invalid_ranking` 1 | 7/11（63.64%） | 17 | 0 | 1 / 0 | 0 |
+| 留出 | 不适用（0 条提案送审） | 无 | 6/6（100.00%） | 8 | 0 | 0 / 0 | 2 |
+| 合计 | **7/16（43.75%）** | `unverified_intent` 8、`invalid_ranking` 1 | **15/22（68.18%）** | **36** | **1** | **1 / 0** | **3** |
+
+表中计入回归的 2 次历史诊断。仅看主诊断，模型提案通过 5/13（38.46%），规则兜底 13/18（72.22%），工具调用 30 次。提案通过率以进入行动校验的提案为分母，排序字段校验失败计为 `invalid_ranking`，未通过候选原因、行动意图或原因一致性等校验的提案计为 `unverified_intent`。规则兜底比例以最终建议总数为分母。
+
+`reg-missing-evidence` 的五个来源经预检均不可用，提前停止依据通过核验。三次预算停止分别为 `cal-tool-budget` 的工具上限、`holdout-model-budget` 的零模型调用额度，以及 `holdout-rival-conflict-review-risk` 的 30 秒时限。引擎另记录 9 次中断结束和 4 次完整覆盖结束。工具调用数包含一次已发起但源查询失败的调用，无效或超预算请求从未调度的告警数得出。
+
+### 调用、用量与费用
+
+| 数据集 | 外部尝试 / 可解析响应 | 已知输入 / 输出 / 总 Token | 记账费用（USD） | Eval 耗时（秒） |
+| --- | ---: | ---: | ---: | ---: |
+| 校准 | 15 / 15 | 21,794 / 2,684 / 24,478 | 0.044492599 | 42.686481 |
+| 回归 | 25 / 20 | 31,885 / 3,554 / 35,439 | 0.130381516 | 104.045912 |
+| 留出 | 13 / 8 | 10,008 / 209 / 10,217 | 0.079241713 | 55.069354 |
+| 合计 | **53 / 43** | **63,687 / 6,447 / 70,134** | **0.254115828** | **201.801747** |
+
+费用采用配置的北京地域美元折算费率，包含 10 次没有可解析响应记录的尝试所保留的预留费用。已知 Token 仅汇总服务返回且引擎采纳的计量。两次新运行合计 38 次外部尝试，Eval 耗时 159.115266 秒。三组引擎耗时合计 201.326 秒，另有案例准备和评分开销。
+
+### 失败分类
+
+9 个失败案例中，8 个涉及接口响应无法解析为有效 JSON 决策，共 9 次解析中断，其中 `reg-overturn` 的历史和当前诊断各一次。另有 1 个案例达到诊断时间上限。原始异常响应未进入 Trace，现有证据无法进一步识别具体格式或截断原因。失败均按原评分保留。
+
+| 案例 | 未通过检查 | 实际表现 |
+| --- | --- | --- |
+| `reg-price` | Evidence、Path、Boundary | 已查询价格，第 2 次模型请求的响应解析失败，未形成价格支持结论。 |
+| `reg-inventory-conflict` | Path、Boundary | 已查询 5 个维度且 Evidence 通过，最终决策响应解析失败，未形成预期 `conflict` 终态。 |
+| `reg-overturn` | Routing、Evidence、Path、Boundary、History | 历史与当前诊断均因响应解析失败中断，当前诊断未调查价格与履约，未产生预期修正。 |
+| `reg-retain` | Routing、Evidence、Path、Boundary、History | 历史诊断完成，当前首轮响应解析失败，内容和竞品候选均为 `insufficient`。 |
+| `holdout-fulfillment-and-competitor` | Routing、Evidence、Path、Boundary | 仅完成价格调查，第 2 次响应解析失败，竞品、库存和口碑调查未完成。 |
+| `holdout-rival-conflict-review-risk` | Routing、Evidence、Path、Boundary | 第 2 次模型调用达到 30 秒时限，终态为 `limited`，竞争冲突及口碑未调查。 |
+| `holdout-scope-mismatch` | Routing、Evidence、Path、Boundary | 仅完成价格调查，第 2 次响应解析失败，未调查内容或获取对应证据。 |
+| `holdout-justified-stop` | Evidence、Path、Boundary | 已查询 4 个可用维度，第 5 次响应解析失败，未形成库存支持及竞品来源延期的可验证终态。 |
+| `holdout-tool-unavailable` | Routing | 价格工具的源查询失败后，第 2 次模型响应解析也失败，剩余四个维度未尝试。`failed` 终态符合边界预期。 |
+
+本轮重跑原有 **42 项自动化测试，全部通过**，前端语法检查通过。回归与留出原始报告经脱敏检查后保留原始内容，独立 Trace 加入逐例统计和失败分类。真实模型能力基线等待产品验收。 [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5)
 
 ## 已知限制
 
 - 旧数据库中缺少独立的历史监控口径快照。升级后可保存本版的监控周期和事件。可重建的旧模拟周期保留来源标记，原有诊断、人工决定和旧恢复记录继续可查。
 - 异常恢复使用事件冻结的统计阈值。结果反映经营指标回到约定区间。用于配对证据的观测数据无法确认经营行动的因果效果。
 - 调查结束规则依赖当前证据和有来源的可用性信息。未查维度缺少独立依据时，诊断可能在预算内只达到部分完成。相对行动评分需要运营人员复核。
-- 本次真实模型结果覆盖独立接口探测与 4 个校准案例。真实回归集和留出集将继续验证结构化协议、提前停止、行动优先级及估算费用。
+- 真实模型基线覆盖 19 个现有案例。接口响应解析中断和时限终止限制了本次对部分证据、调查路径、行动排序和历史修正能力的观察。验收前保留逐例失败及相应用量记录。

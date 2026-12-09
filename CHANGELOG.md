@@ -3,7 +3,8 @@
 ## Unreleased
 
 - Archived the December 9, 2026 `qwen4-max` live interface probe, calibration Eval report, and Agent Trace. The probe passed, and all four calibration cases passed with 15 live model calls. [Calibration archive](docs/eval/qwen4-max/calibration/) · [Verification results](VERIFICATION.md#qwen4-max-真实模型校准归档)
-- Recorded model and fallback action counts, per-case outcomes, token usage, estimated USD cost, and elapsed time. Live regression, holdout evaluation, and final acceptance remain tracked in [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5).
+- Ran the remaining live cases with the existing non-thinking `qwen4-max` configuration. Regression passed 5/9 and holdout passed 1/6. Including calibration, the baseline passed 10/19, with 53 model attempts and 43 parsed responses. Eight failed cases involved decision-response parsing and one reached the time limit. [Full baseline](VERIFICATION.md#qwen4-max-完整真实模型-eval-基线) · [Regression archive](docs/eval/qwen4-max/regression/) · [Holdout archive](docs/eval/qwen4-max/holdout/)
+- Archived per-case scoring, action validation and fallbacks, investigation and stop events, known token usage, accounted USD cost, and elapsed time. All 42 automated tests passed. Final acceptance remains open. [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5)
 
 ## v1.0.0-alpha
 

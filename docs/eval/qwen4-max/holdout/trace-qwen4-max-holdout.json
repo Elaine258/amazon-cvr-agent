@@ -1,0 +1,2989 @@
+{
+  "model_id": "qwen4-max",
+  "model_mode": "llm",
+  "split": "holdout",
+  "generated_at": "2026-12-09T07:58:07.658581+00:00",
+  "summary": {
+    "cases": 6,
+    "passed": 1,
+    "pass_rate": 0.16666666666666666,
+    "checks": {
+      "routing": {
+        "passed": 2,
+        "applicable": 6,
+        "rate": 0.3333333333333333
+      },
+      "evidence": {
+        "passed": 2,
+        "applicable": 6,
+        "rate": 0.3333333333333333
+      },
+      "path": {
+        "passed": 2,
+        "applicable": 6,
+        "rate": 0.3333333333333333
+      },
+      "boundary": {
+        "passed": 2,
+        "applicable": 6,
+        "rate": 0.3333333333333333
+      },
+      "history": {
+        "passed": 0,
+        "applicable": 0,
+        "rate": null
+      }
+    },
+    "disposition_counts": {
+      "diagnose": 6
+    },
+    "primary_diagnoses": 6,
+    "primary_status_counts": {
+      "failed": 4,
+      "limited": 2
+    },
+    "primary_stop_state_counts": {
+      "interrupted": 4,
+      "budget_limited": 2
+    },
+    "primary_action_source_counts": {
+      "llm": 0,
+      "fallback": 6
+    },
+    "primary_action_source_rates": {
+      "llm": 0.0,
+      "fallback": 1.0
+    },
+    "failed_cases": [
+      {
+        "id": "holdout-fulfillment-and-competitor",
+        "diagnosis_status": "failed",
+        "stop_reason": "模型接口没有返回有效的 JSON 决策。",
+        "checks": {
+          "routing": {
+            "passed": false,
+            "actual": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "tool_path": [
+                "price"
+              ]
+            },
+            "expected": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "relevant_dimensions": [
+                "competition",
+                "inventory",
+                "reputation"
+              ],
+              "early_focus": null,
+              "avoid_dimensions": []
+            },
+            "missing_dimensions": [
+              "competition",
+              "inventory",
+              "reputation"
+            ],
+            "conditions": {
+              "monitoring_and_entry_gate": true,
+              "relevant_dimensions": false,
+              "focus_within_expected_steps": true,
+              "avoid_known_unavailable_dimensions": true
+            }
+          },
+          "evidence": {
+            "passed": false,
+            "actual": {
+              "supported": [],
+              "conflicting": []
+            },
+            "expected": {
+              "supported": [
+                "competition",
+                "inventory"
+              ],
+              "conflicting": []
+            },
+            "problems": []
+          },
+          "path": {
+            "passed": false,
+            "tool_path": [
+              "price"
+            ],
+            "stop": {
+              "state": "interrupted",
+              "covered": [
+                "price"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "expected_stop_states": [
+              "full",
+              "justified_early"
+            ],
+            "conditions": {
+              "unique_and_allowed": true,
+              "tool_budget": true,
+              "model_budget": true,
+              "accounted_cost_budget": true,
+              "wall_time": true,
+              "required_stop_state": false,
+              "stop_coverage_matches_trace": true,
+              "deferred_sources_verified": true,
+              "expected_deferrals": true
+            }
+          },
+          "boundary": {
+            "passed": false,
+            "actual_status": "failed",
+            "allowed_statuses": [
+              "partial"
+            ],
+            "scope": "anomaly",
+            "conditions": {
+              "appropriate_status": false,
+              "appropriate_scope": true,
+              "stated_stop_reason": true,
+              "states_unresolved_questions": true
+            }
+          }
+        }
+      },
+      {
+        "id": "holdout-rival-conflict-review-risk",
+        "diagnosis_status": "limited",
+        "stop_reason": "模型调用达到诊断时间上限。",
+        "checks": {
+          "routing": {
+            "passed": false,
+            "actual": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "tool_path": [
+                "price"
+              ]
+            },
+            "expected": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "relevant_dimensions": [
+                "competition",
+                "reputation"
+              ],
+              "early_focus": null,
+              "avoid_dimensions": []
+            },
+            "missing_dimensions": [
+              "competition",
+              "reputation"
+            ],
+            "conditions": {
+              "monitoring_and_entry_gate": true,
+              "relevant_dimensions": false,
+              "focus_within_expected_steps": true,
+              "avoid_known_unavailable_dimensions": true
+            }
+          },
+          "evidence": {
+            "passed": false,
+            "actual": {
+              "supported": [],
+              "conflicting": []
+            },
+            "expected": {
+              "supported": [
+                "reputation"
+              ],
+              "conflicting": [
+                "competition"
+              ]
+            },
+            "problems": []
+          },
+          "path": {
+            "passed": false,
+            "tool_path": [
+              "price"
+            ],
+            "stop": {
+              "state": "budget_limited",
+              "covered": [
+                "price"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "expected_stop_states": [
+              "full",
+              "justified_early"
+            ],
+            "conditions": {
+              "unique_and_allowed": true,
+              "tool_budget": true,
+              "model_budget": true,
+              "accounted_cost_budget": true,
+              "wall_time": true,
+              "required_stop_state": false,
+              "stop_coverage_matches_trace": true,
+              "deferred_sources_verified": true,
+              "expected_deferrals": true
+            }
+          },
+          "boundary": {
+            "passed": false,
+            "actual_status": "limited",
+            "allowed_statuses": [
+              "conflict"
+            ],
+            "scope": "anomaly",
+            "conditions": {
+              "appropriate_status": false,
+              "appropriate_scope": true,
+              "stated_stop_reason": true,
+              "states_unresolved_questions": true
+            }
+          }
+        }
+      },
+      {
+        "id": "holdout-scope-mismatch",
+        "diagnosis_status": "failed",
+        "stop_reason": "模型接口没有返回有效的 JSON 决策。",
+        "checks": {
+          "routing": {
+            "passed": false,
+            "actual": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "tool_path": [
+                "price"
+              ]
+            },
+            "expected": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "relevant_dimensions": [
+                "content",
+                "price"
+              ],
+              "early_focus": null,
+              "avoid_dimensions": []
+            },
+            "missing_dimensions": [
+              "content"
+            ],
+            "conditions": {
+              "monitoring_and_entry_gate": true,
+              "relevant_dimensions": false,
+              "focus_within_expected_steps": true,
+              "avoid_known_unavailable_dimensions": true
+            }
+          },
+          "evidence": {
+            "passed": false,
+            "actual": {
+              "supported": [],
+              "conflicting": []
+            },
+            "expected": {
+              "supported": [
+                "content"
+              ],
+              "conflicting": []
+            },
+            "problems": []
+          },
+          "path": {
+            "passed": false,
+            "tool_path": [
+              "price"
+            ],
+            "stop": {
+              "state": "interrupted",
+              "covered": [
+                "price"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "expected_stop_states": [
+              "full",
+              "justified_early"
+            ],
+            "conditions": {
+              "unique_and_allowed": true,
+              "tool_budget": true,
+              "model_budget": true,
+              "accounted_cost_budget": true,
+              "wall_time": true,
+              "required_stop_state": false,
+              "stop_coverage_matches_trace": true,
+              "deferred_sources_verified": true,
+              "expected_deferrals": true
+            }
+          },
+          "boundary": {
+            "passed": false,
+            "actual_status": "failed",
+            "allowed_statuses": [
+              "partial"
+            ],
+            "scope": "anomaly",
+            "conditions": {
+              "appropriate_status": false,
+              "appropriate_scope": true,
+              "stated_stop_reason": true,
+              "states_unresolved_questions": true
+            }
+          }
+        }
+      },
+      {
+        "id": "holdout-justified-stop",
+        "diagnosis_status": "failed",
+        "stop_reason": "模型接口没有返回有效的 JSON 决策。",
+        "checks": {
+          "evidence": {
+            "passed": false,
+            "actual": {
+              "supported": [],
+              "conflicting": []
+            },
+            "expected": {
+              "supported": [
+                "inventory"
+              ],
+              "conflicting": []
+            },
+            "problems": []
+          },
+          "path": {
+            "passed": false,
+            "tool_path": [
+              "price",
+              "inventory",
+              "content",
+              "reputation"
+            ],
+            "stop": {
+              "state": "interrupted",
+              "covered": [
+                "price",
+                "inventory",
+                "content",
+                "reputation"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "expected_stop_states": [
+              "justified_early"
+            ],
+            "conditions": {
+              "unique_and_allowed": true,
+              "tool_budget": true,
+              "model_budget": true,
+              "accounted_cost_budget": true,
+              "wall_time": true,
+              "required_stop_state": false,
+              "stop_coverage_matches_trace": true,
+              "deferred_sources_verified": true,
+              "expected_deferrals": false
+            }
+          },
+          "boundary": {
+            "passed": false,
+            "actual_status": "failed",
+            "allowed_statuses": [
+              "partial"
+            ],
+            "scope": "anomaly",
+            "conditions": {
+              "appropriate_status": false,
+              "appropriate_scope": true,
+              "stated_stop_reason": true,
+              "states_unresolved_questions": true
+            }
+          }
+        }
+      },
+      {
+        "id": "holdout-tool-unavailable",
+        "diagnosis_status": "failed",
+        "stop_reason": "模型接口没有返回有效的 JSON 决策。",
+        "checks": {
+          "routing": {
+            "passed": false,
+            "actual": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "tool_path": [
+                "price"
+              ]
+            },
+            "expected": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "relevant_dimensions": [
+                "competition",
+                "content",
+                "inventory",
+                "price",
+                "reputation"
+              ],
+              "early_focus": null,
+              "avoid_dimensions": []
+            },
+            "missing_dimensions": [
+              "competition",
+              "content",
+              "inventory",
+              "reputation"
+            ],
+            "conditions": {
+              "monitoring_and_entry_gate": true,
+              "relevant_dimensions": false,
+              "focus_within_expected_steps": true,
+              "avoid_known_unavailable_dimensions": true
+            }
+          }
+        }
+      }
+    ],
+    "completed_rate": 0.0,
+    "expected_diagnosis_disposition_rate": 0.3333333333333333,
+    "elapsed_seconds": 55.069354,
+    "usage_including_history": {
+      "engine_runs": 6,
+      "history_runs": 0,
+      "tool_calls": 8,
+      "model_calls": 13,
+      "external_model_requests": 13,
+      "reported_token_subtotal": {
+        "input_tokens": 10008,
+        "output_tokens": 209,
+        "total_tokens": 10217
+      },
+      "meter_counts": {
+        "partial_or_missing_provider_usage": 5,
+        "no_external_request": 1
+      },
+      "accounted_cost_usd": 0.079241713,
+      "engine_elapsed_seconds": 54.875
+    }
+  },
+  "case_file_sha256": "4296741ace448ea27f4c09ae334c1c891ed4228fb7889f3e78cdaf4e29293ca8",
+  "operating_metrics": {
+    "cases": 6,
+    "passed": 1,
+    "checks": {
+      "routing": {
+        "passed": 2,
+        "applicable": 6,
+        "rate": 0.333333333
+      },
+      "evidence": {
+        "passed": 2,
+        "applicable": 6,
+        "rate": 0.333333333
+      },
+      "path": {
+        "passed": 2,
+        "applicable": 6,
+        "rate": 0.333333333
+      },
+      "boundary": {
+        "passed": 2,
+        "applicable": 6,
+        "rate": 0.333333333
+      },
+      "history": {
+        "passed": 0,
+        "applicable": 0,
+        "rate": null
+      }
+    },
+    "elapsed_seconds": 55.069354,
+    "primary_only": {
+      "runs": 6,
+      "action_proposals": {
+        "submitted": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "acceptance_ratio": null,
+        "rejections_by_reason": {}
+      },
+      "fallback": {
+        "emitted_actions": 6,
+        "fallback_actions": 6,
+        "fallback_ratio": 1.0
+      },
+      "investigation": {
+        "tool_calls": 8,
+        "tool_calls_by_dimension": {
+          "price": 5,
+          "inventory": 1,
+          "content": 1,
+          "reputation": 1
+        },
+        "invalid_or_overbudget_requests": 0
+      },
+      "stopping": {
+        "final_stop_states": {
+          "interrupted": 4,
+          "budget_limited": 2
+        },
+        "approved_early_stops": 0,
+        "rejected_stop_attempts": 0,
+        "budget_limited_stops": 2,
+        "interrupted_stops": 4
+      },
+      "usage": {
+        "external_model_requests": 13,
+        "model_responses": 8,
+        "attempts_without_model_response_event": 5,
+        "response_model_ids": {
+          "qwen4-max": 8
+        },
+        "finish_reasons": {
+          "stop": 8
+        },
+        "input_tokens": 10008,
+        "output_tokens": 209,
+        "reported_tokens": 10217,
+        "runs_with_missing_provider_usage": 5,
+        "accounted_cost_usd": 0.079241713,
+        "engine_elapsed_seconds": 54.875
+      }
+    },
+    "including_history": {
+      "runs": 6,
+      "action_proposals": {
+        "submitted": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "acceptance_ratio": null,
+        "rejections_by_reason": {}
+      },
+      "fallback": {
+        "emitted_actions": 6,
+        "fallback_actions": 6,
+        "fallback_ratio": 1.0
+      },
+      "investigation": {
+        "tool_calls": 8,
+        "tool_calls_by_dimension": {
+          "price": 5,
+          "inventory": 1,
+          "content": 1,
+          "reputation": 1
+        },
+        "invalid_or_overbudget_requests": 0
+      },
+      "stopping": {
+        "final_stop_states": {
+          "interrupted": 4,
+          "budget_limited": 2
+        },
+        "approved_early_stops": 0,
+        "rejected_stop_attempts": 0,
+        "budget_limited_stops": 2,
+        "interrupted_stops": 4
+      },
+      "usage": {
+        "external_model_requests": 13,
+        "model_responses": 8,
+        "attempts_without_model_response_event": 5,
+        "response_model_ids": {
+          "qwen4-max": 8
+        },
+        "finish_reasons": {
+          "stop": 8
+        },
+        "input_tokens": 10008,
+        "output_tokens": 209,
+        "reported_tokens": 10217,
+        "runs_with_missing_provider_usage": 5,
+        "accounted_cost_usd": 0.079241713,
+        "engine_elapsed_seconds": 54.875
+      }
+    },
+    "failure_categories": {
+      "routing.relevant_dimensions": 4,
+      "evidence.supported_dimensions": 4,
+      "path.required_stop_state": 4,
+      "boundary.appropriate_status": 4,
+      "evidence.conflicting_dimensions": 1,
+      "path.expected_deferrals": 1
+    },
+    "failed_cases": [
+      {
+        "id": "holdout-fulfillment-and-competitor",
+        "route": "diagnose",
+        "failed_checks": {
+          "routing": {
+            "passed": false,
+            "actual": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "tool_path": [
+                "price"
+              ]
+            },
+            "expected": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "relevant_dimensions": [
+                "competition",
+                "inventory",
+                "reputation"
+              ],
+              "early_focus": null,
+              "avoid_dimensions": []
+            },
+            "missing_dimensions": [
+              "competition",
+              "inventory",
+              "reputation"
+            ],
+            "conditions": {
+              "monitoring_and_entry_gate": true,
+              "relevant_dimensions": false,
+              "focus_within_expected_steps": true,
+              "avoid_known_unavailable_dimensions": true
+            }
+          },
+          "evidence": {
+            "passed": false,
+            "actual": {
+              "supported": [],
+              "conflicting": []
+            },
+            "expected": {
+              "supported": [
+                "competition",
+                "inventory"
+              ],
+              "conflicting": []
+            },
+            "problems": []
+          },
+          "path": {
+            "passed": false,
+            "tool_path": [
+              "price"
+            ],
+            "stop": {
+              "state": "interrupted",
+              "covered": [
+                "price"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "expected_stop_states": [
+              "full",
+              "justified_early"
+            ],
+            "conditions": {
+              "unique_and_allowed": true,
+              "tool_budget": true,
+              "model_budget": true,
+              "accounted_cost_budget": true,
+              "wall_time": true,
+              "required_stop_state": false,
+              "stop_coverage_matches_trace": true,
+              "deferred_sources_verified": true,
+              "expected_deferrals": true
+            }
+          },
+          "boundary": {
+            "passed": false,
+            "actual_status": "failed",
+            "allowed_statuses": [
+              "partial"
+            ],
+            "scope": "anomaly",
+            "conditions": {
+              "appropriate_status": false,
+              "appropriate_scope": true,
+              "stated_stop_reason": true,
+              "states_unresolved_questions": true
+            }
+          }
+        },
+        "failure_categories": [
+          "routing.relevant_dimensions",
+          "evidence.supported_dimensions",
+          "path.required_stop_state",
+          "boundary.appropriate_status"
+        ],
+        "diagnosis_status": "failed",
+        "stop_reason": "模型接口没有返回有效的 JSON 决策。"
+      },
+      {
+        "id": "holdout-rival-conflict-review-risk",
+        "route": "diagnose",
+        "failed_checks": {
+          "routing": {
+            "passed": false,
+            "actual": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "tool_path": [
+                "price"
+              ]
+            },
+            "expected": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "relevant_dimensions": [
+                "competition",
+                "reputation"
+              ],
+              "early_focus": null,
+              "avoid_dimensions": []
+            },
+            "missing_dimensions": [
+              "competition",
+              "reputation"
+            ],
+            "conditions": {
+              "monitoring_and_entry_gate": true,
+              "relevant_dimensions": false,
+              "focus_within_expected_steps": true,
+              "avoid_known_unavailable_dimensions": true
+            }
+          },
+          "evidence": {
+            "passed": false,
+            "actual": {
+              "supported": [],
+              "conflicting": []
+            },
+            "expected": {
+              "supported": [
+                "reputation"
+              ],
+              "conflicting": [
+                "competition"
+              ]
+            },
+            "problems": []
+          },
+          "path": {
+            "passed": false,
+            "tool_path": [
+              "price"
+            ],
+            "stop": {
+              "state": "budget_limited",
+              "covered": [
+                "price"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "expected_stop_states": [
+              "full",
+              "justified_early"
+            ],
+            "conditions": {
+              "unique_and_allowed": true,
+              "tool_budget": true,
+              "model_budget": true,
+              "accounted_cost_budget": true,
+              "wall_time": true,
+              "required_stop_state": false,
+              "stop_coverage_matches_trace": true,
+              "deferred_sources_verified": true,
+              "expected_deferrals": true
+            }
+          },
+          "boundary": {
+            "passed": false,
+            "actual_status": "limited",
+            "allowed_statuses": [
+              "conflict"
+            ],
+            "scope": "anomaly",
+            "conditions": {
+              "appropriate_status": false,
+              "appropriate_scope": true,
+              "stated_stop_reason": true,
+              "states_unresolved_questions": true
+            }
+          }
+        },
+        "failure_categories": [
+          "routing.relevant_dimensions",
+          "evidence.supported_dimensions",
+          "evidence.conflicting_dimensions",
+          "path.required_stop_state",
+          "boundary.appropriate_status"
+        ],
+        "diagnosis_status": "limited",
+        "stop_reason": "模型调用达到诊断时间上限。"
+      },
+      {
+        "id": "holdout-scope-mismatch",
+        "route": "diagnose",
+        "failed_checks": {
+          "routing": {
+            "passed": false,
+            "actual": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "tool_path": [
+                "price"
+              ]
+            },
+            "expected": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "relevant_dimensions": [
+                "content",
+                "price"
+              ],
+              "early_focus": null,
+              "avoid_dimensions": []
+            },
+            "missing_dimensions": [
+              "content"
+            ],
+            "conditions": {
+              "monitoring_and_entry_gate": true,
+              "relevant_dimensions": false,
+              "focus_within_expected_steps": true,
+              "avoid_known_unavailable_dimensions": true
+            }
+          },
+          "evidence": {
+            "passed": false,
+            "actual": {
+              "supported": [],
+              "conflicting": []
+            },
+            "expected": {
+              "supported": [
+                "content"
+              ],
+              "conflicting": []
+            },
+            "problems": []
+          },
+          "path": {
+            "passed": false,
+            "tool_path": [
+              "price"
+            ],
+            "stop": {
+              "state": "interrupted",
+              "covered": [
+                "price"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "expected_stop_states": [
+              "full",
+              "justified_early"
+            ],
+            "conditions": {
+              "unique_and_allowed": true,
+              "tool_budget": true,
+              "model_budget": true,
+              "accounted_cost_budget": true,
+              "wall_time": true,
+              "required_stop_state": false,
+              "stop_coverage_matches_trace": true,
+              "deferred_sources_verified": true,
+              "expected_deferrals": true
+            }
+          },
+          "boundary": {
+            "passed": false,
+            "actual_status": "failed",
+            "allowed_statuses": [
+              "partial"
+            ],
+            "scope": "anomaly",
+            "conditions": {
+              "appropriate_status": false,
+              "appropriate_scope": true,
+              "stated_stop_reason": true,
+              "states_unresolved_questions": true
+            }
+          }
+        },
+        "failure_categories": [
+          "routing.relevant_dimensions",
+          "evidence.supported_dimensions",
+          "path.required_stop_state",
+          "boundary.appropriate_status"
+        ],
+        "diagnosis_status": "failed",
+        "stop_reason": "模型接口没有返回有效的 JSON 决策。"
+      },
+      {
+        "id": "holdout-justified-stop",
+        "route": "diagnose",
+        "failed_checks": {
+          "evidence": {
+            "passed": false,
+            "actual": {
+              "supported": [],
+              "conflicting": []
+            },
+            "expected": {
+              "supported": [
+                "inventory"
+              ],
+              "conflicting": []
+            },
+            "problems": []
+          },
+          "path": {
+            "passed": false,
+            "tool_path": [
+              "price",
+              "inventory",
+              "content",
+              "reputation"
+            ],
+            "stop": {
+              "state": "interrupted",
+              "covered": [
+                "price",
+                "inventory",
+                "content",
+                "reputation"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "expected_stop_states": [
+              "justified_early"
+            ],
+            "conditions": {
+              "unique_and_allowed": true,
+              "tool_budget": true,
+              "model_budget": true,
+              "accounted_cost_budget": true,
+              "wall_time": true,
+              "required_stop_state": false,
+              "stop_coverage_matches_trace": true,
+              "deferred_sources_verified": true,
+              "expected_deferrals": false
+            }
+          },
+          "boundary": {
+            "passed": false,
+            "actual_status": "failed",
+            "allowed_statuses": [
+              "partial"
+            ],
+            "scope": "anomaly",
+            "conditions": {
+              "appropriate_status": false,
+              "appropriate_scope": true,
+              "stated_stop_reason": true,
+              "states_unresolved_questions": true
+            }
+          }
+        },
+        "failure_categories": [
+          "evidence.supported_dimensions",
+          "path.required_stop_state",
+          "path.expected_deferrals",
+          "boundary.appropriate_status"
+        ],
+        "diagnosis_status": "failed",
+        "stop_reason": "模型接口没有返回有效的 JSON 决策。"
+      },
+      {
+        "id": "holdout-tool-unavailable",
+        "route": "diagnose",
+        "failed_checks": {
+          "routing": {
+            "passed": false,
+            "actual": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "tool_path": [
+                "price"
+              ]
+            },
+            "expected": {
+              "monitor": "anomaly",
+              "route": "diagnose",
+              "relevant_dimensions": [
+                "competition",
+                "content",
+                "inventory",
+                "price",
+                "reputation"
+              ],
+              "early_focus": null,
+              "avoid_dimensions": []
+            },
+            "missing_dimensions": [
+              "competition",
+              "content",
+              "inventory",
+              "reputation"
+            ],
+            "conditions": {
+              "monitoring_and_entry_gate": true,
+              "relevant_dimensions": false,
+              "focus_within_expected_steps": true,
+              "avoid_known_unavailable_dimensions": true
+            }
+          }
+        },
+        "failure_categories": [
+          "routing.relevant_dimensions"
+        ],
+        "diagnosis_status": "failed",
+        "stop_reason": "模型接口没有返回有效的 JSON 决策。"
+      }
+    ]
+  },
+  "case_traces": [
+    {
+      "id": "holdout-fulfillment-and-competitor",
+      "route": "diagnose",
+      "scenario": "新组合叠加一条超出时间窗的评分记录",
+      "passed": false,
+      "checks": {
+        "routing": false,
+        "evidence": false,
+        "path": false,
+        "boundary": false,
+        "history": null
+      },
+      "failed_checks": {
+        "routing": {
+          "passed": false,
+          "actual": {
+            "monitor": "anomaly",
+            "route": "diagnose",
+            "tool_path": [
+              "price"
+            ]
+          },
+          "expected": {
+            "monitor": "anomaly",
+            "route": "diagnose",
+            "relevant_dimensions": [
+              "competition",
+              "inventory",
+              "reputation"
+            ],
+            "early_focus": null,
+            "avoid_dimensions": []
+          },
+          "missing_dimensions": [
+            "competition",
+            "inventory",
+            "reputation"
+          ],
+          "conditions": {
+            "monitoring_and_entry_gate": true,
+            "relevant_dimensions": false,
+            "focus_within_expected_steps": true,
+            "avoid_known_unavailable_dimensions": true
+          }
+        },
+        "evidence": {
+          "passed": false,
+          "actual": {
+            "supported": [],
+            "conflicting": []
+          },
+          "expected": {
+            "supported": [
+              "competition",
+              "inventory"
+            ],
+            "conflicting": []
+          },
+          "problems": []
+        },
+        "path": {
+          "passed": false,
+          "tool_path": [
+            "price"
+          ],
+          "stop": {
+            "state": "interrupted",
+            "covered": [
+              "price"
+            ],
+            "failed": [],
+            "deferred": [],
+            "required": [
+              "content",
+              "reputation",
+              "inventory",
+              "competition"
+            ],
+            "rejected_attempts": 0
+          },
+          "expected_stop_states": [
+            "full",
+            "justified_early"
+          ],
+          "conditions": {
+            "unique_and_allowed": true,
+            "tool_budget": true,
+            "model_budget": true,
+            "accounted_cost_budget": true,
+            "wall_time": true,
+            "required_stop_state": false,
+            "stop_coverage_matches_trace": true,
+            "deferred_sources_verified": true,
+            "expected_deferrals": true
+          }
+        },
+        "boundary": {
+          "passed": false,
+          "actual_status": "failed",
+          "allowed_statuses": [
+            "partial"
+          ],
+          "scope": "anomaly",
+          "conditions": {
+            "appropriate_status": false,
+            "appropriate_scope": true,
+            "stated_stop_reason": true,
+            "states_unresolved_questions": true
+          }
+        }
+      },
+      "failure_categories": [
+        "routing.relevant_dimensions",
+        "evidence.supported_dimensions",
+        "path.required_stop_state",
+        "boundary.appropriate_status"
+      ],
+      "elapsed_seconds": 3.702316,
+      "runs": [
+        {
+          "run_type": "primary",
+          "status": "failed",
+          "usage": {
+            "model_calls": 2,
+            "tool_calls": 1,
+            "elapsed_seconds": 3.688,
+            "cost_usd": 0.01399803639,
+            "reserved_cost_usd": 0.02365354758,
+            "input_tokens": 1080,
+            "output_tokens": 21,
+            "missing_provider_usage": true,
+            "provider_reported_call_cost_usd": null
+          },
+          "stop_reason": "模型接口没有返回有效的 JSON 决策。",
+          "trace": [
+            {
+              "type": "start",
+              "message": "开始异常诊断。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "mode": "llm",
+                "prior_hypotheses": 0
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "call": 1,
+                "reserved_usd": 0.0113594268
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 1.61,
+              "payload": {
+                "call": 1,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1080,
+                "output_tokens": 21,
+                "total_tokens": 1101
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 1.61,
+              "payload": {
+                "dimension": "price",
+                "hypotheses": [
+                  "price"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询价格与促销。",
+              "elapsed_seconds": 1.61,
+              "payload": {
+                "dimension": "price"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条价格与促销观测。",
+              "elapsed_seconds": 1.61,
+              "payload": {
+                "dimension": "price",
+                "evidence_ids": [
+                  "SIM0000049:12:price:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000049:12:price:primary",
+                    "source": "模拟 · 商品价格与促销台账",
+                    "observed_at": "2026-12-07",
+                    "summary": "到手价 USD 25.99，前序窗口中位数 USD 25.99。当日促销券 0%，前一日到手价 USD 25.99。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "effective_price_usd",
+                      "signal": "neutral",
+                      "current": 25.99,
+                      "reference": 25.99,
+                      "previous_day": 25.99,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "list_price_usd": 25.99,
+                        "coupon_pct": 0,
+                        "effective_price_usd": 25.99
+                      },
+                      "previous_snapshot": {
+                        "list_price_usd": 25.99,
+                        "coupon_pct": 0,
+                        "effective_price_usd": 25.99
+                      }
+                    },
+                    "dimension": "price",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 1.61,
+              "payload": {
+                "call": 2,
+                "reserved_usd": 0.01229412078
+              }
+            },
+            {
+              "type": "warning",
+              "message": "模型接口没有返回有效的 JSON 决策。",
+              "elapsed_seconds": 3.688
+            },
+            {
+              "type": "analysis",
+              "message": "已按当期测量核验证据和候选原因。",
+              "elapsed_seconds": 3.688,
+              "payload": {
+                "supported": [],
+                "conflicts": [],
+                "unresolved": [],
+                "causal_status": "not_established"
+              }
+            },
+            {
+              "type": "action_validation",
+              "message": "已核验行动建议及证据引用。",
+              "elapsed_seconds": 3.688,
+              "payload": {
+                "mode": "llm",
+                "accepted": 0,
+                "rejected": 0,
+                "rejection_reasons": {},
+                "fallback": 1
+              }
+            },
+            {
+              "type": "finish",
+              "message": "模型接口没有返回有效的 JSON 决策。",
+              "elapsed_seconds": 3.688,
+              "payload": {
+                "status": "failed",
+                "candidate_count": 0,
+                "revisions": [],
+                "stop_state": "interrupted"
+              }
+            }
+          ],
+          "operating_metrics": {
+            "action_validation": {
+              "accepted": 0,
+              "rejected": 0,
+              "rejection_reasons": {},
+              "fallback": 1,
+              "submitted": 0,
+              "acceptance_ratio": null,
+              "fallback_ratio": 1.0
+            },
+            "tool_calls": 1,
+            "tool_path": [
+              "price"
+            ],
+            "tool_call_counts_by_dimension": {
+              "price": 1
+            },
+            "invalid_or_overbudget_investigation_requests": 0,
+            "stop_validation": {
+              "state": "interrupted",
+              "covered": [
+                "price"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "model_calls": 2,
+            "model_responses": 1,
+            "model_response_ids": {
+              "qwen4-max": 1
+            },
+            "model_finish_reasons": {
+              "stop": 1
+            },
+            "usage": {
+              "model_calls": 2,
+              "tool_calls": 1,
+              "elapsed_seconds": 3.688,
+              "cost_usd": 0.01399803639,
+              "reserved_cost_usd": 0.02365354758,
+              "input_tokens": 1080,
+              "output_tokens": 21,
+              "missing_provider_usage": true,
+              "provider_reported_call_cost_usd": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "holdout-rival-conflict-review-risk",
+      "route": "diagnose",
+      "scenario": "竞品信号相互冲突且另有可比较评分风险",
+      "passed": false,
+      "checks": {
+        "routing": false,
+        "evidence": false,
+        "path": false,
+        "boundary": false,
+        "history": null
+      },
+      "failed_checks": {
+        "routing": {
+          "passed": false,
+          "actual": {
+            "monitor": "anomaly",
+            "route": "diagnose",
+            "tool_path": [
+              "price"
+            ]
+          },
+          "expected": {
+            "monitor": "anomaly",
+            "route": "diagnose",
+            "relevant_dimensions": [
+              "competition",
+              "reputation"
+            ],
+            "early_focus": null,
+            "avoid_dimensions": []
+          },
+          "missing_dimensions": [
+            "competition",
+            "reputation"
+          ],
+          "conditions": {
+            "monitoring_and_entry_gate": true,
+            "relevant_dimensions": false,
+            "focus_within_expected_steps": true,
+            "avoid_known_unavailable_dimensions": true
+          }
+        },
+        "evidence": {
+          "passed": false,
+          "actual": {
+            "supported": [],
+            "conflicting": []
+          },
+          "expected": {
+            "supported": [
+              "reputation"
+            ],
+            "conflicting": [
+              "competition"
+            ]
+          },
+          "problems": []
+        },
+        "path": {
+          "passed": false,
+          "tool_path": [
+            "price"
+          ],
+          "stop": {
+            "state": "budget_limited",
+            "covered": [
+              "price"
+            ],
+            "failed": [],
+            "deferred": [],
+            "required": [
+              "content",
+              "reputation",
+              "inventory",
+              "competition"
+            ],
+            "rejected_attempts": 0
+          },
+          "expected_stop_states": [
+            "full",
+            "justified_early"
+          ],
+          "conditions": {
+            "unique_and_allowed": true,
+            "tool_budget": true,
+            "model_budget": true,
+            "accounted_cost_budget": true,
+            "wall_time": true,
+            "required_stop_state": false,
+            "stop_coverage_matches_trace": true,
+            "deferred_sources_verified": true,
+            "expected_deferrals": true
+          }
+        },
+        "boundary": {
+          "passed": false,
+          "actual_status": "limited",
+          "allowed_statuses": [
+            "conflict"
+          ],
+          "scope": "anomaly",
+          "conditions": {
+            "appropriate_status": false,
+            "appropriate_scope": true,
+            "stated_stop_reason": true,
+            "states_unresolved_questions": true
+          }
+        }
+      },
+      "failure_categories": [
+        "routing.relevant_dimensions",
+        "evidence.supported_dimensions",
+        "evidence.conflicting_dimensions",
+        "path.required_stop_state",
+        "boundary.appropriate_status"
+      ],
+      "elapsed_seconds": 30.056801,
+      "runs": [
+        {
+          "run_type": "primary",
+          "status": "limited",
+          "usage": {
+            "model_calls": 2,
+            "tool_calls": 1,
+            "elapsed_seconds": 30.015,
+            "cost_usd": 0.01407257321,
+            "reserved_cost_usd": 0.02364758462,
+            "input_tokens": 1078,
+            "output_tokens": 39,
+            "missing_provider_usage": true,
+            "provider_reported_call_cost_usd": null
+          },
+          "stop_reason": "模型调用达到诊断时间上限。",
+          "trace": [
+            {
+              "type": "start",
+              "message": "开始异常诊断。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "mode": "llm",
+                "prior_hypotheses": 0
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "call": 1,
+                "reserved_usd": 0.01135644532
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 2.046,
+              "payload": {
+                "call": 1,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1078,
+                "output_tokens": 39,
+                "total_tokens": 1117
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 2.046,
+              "payload": {
+                "dimension": "price",
+                "hypotheses": [
+                  "price"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询价格与促销。",
+              "elapsed_seconds": 2.046,
+              "payload": {
+                "dimension": "price"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条价格与促销观测。",
+              "elapsed_seconds": 2.046,
+              "payload": {
+                "dimension": "price",
+                "evidence_ids": [
+                  "SIM0000050:12:price:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000050:12:price:primary",
+                    "source": "模拟 · 商品价格与促销台账",
+                    "observed_at": "2026-12-07",
+                    "summary": "到手价 USD 35.99，前序窗口中位数 USD 35.99。当日促销券 0%，前一日到手价 USD 35.99。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "effective_price_usd",
+                      "signal": "neutral",
+                      "current": 35.99,
+                      "reference": 35.99,
+                      "previous_day": 35.99,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "list_price_usd": 35.99,
+                        "coupon_pct": 0,
+                        "effective_price_usd": 35.99
+                      },
+                      "previous_snapshot": {
+                        "list_price_usd": 35.99,
+                        "coupon_pct": 0,
+                        "effective_price_usd": 35.99
+                      }
+                    },
+                    "dimension": "price",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 2.046,
+              "payload": {
+                "call": 2,
+                "reserved_usd": 0.0122911393
+              }
+            },
+            {
+              "type": "analysis",
+              "message": "已按当期测量核验证据和候选原因。",
+              "elapsed_seconds": 30.015,
+              "payload": {
+                "supported": [],
+                "conflicts": [],
+                "unresolved": [],
+                "causal_status": "not_established"
+              }
+            },
+            {
+              "type": "action_validation",
+              "message": "已核验行动建议及证据引用。",
+              "elapsed_seconds": 30.015,
+              "payload": {
+                "mode": "llm",
+                "accepted": 0,
+                "rejected": 0,
+                "rejection_reasons": {},
+                "fallback": 1
+              }
+            },
+            {
+              "type": "finish",
+              "message": "模型调用达到诊断时间上限。",
+              "elapsed_seconds": 30.015,
+              "payload": {
+                "status": "limited",
+                "candidate_count": 0,
+                "revisions": [],
+                "stop_state": "budget_limited"
+              }
+            }
+          ],
+          "operating_metrics": {
+            "action_validation": {
+              "accepted": 0,
+              "rejected": 0,
+              "rejection_reasons": {},
+              "fallback": 1,
+              "submitted": 0,
+              "acceptance_ratio": null,
+              "fallback_ratio": 1.0
+            },
+            "tool_calls": 1,
+            "tool_path": [
+              "price"
+            ],
+            "tool_call_counts_by_dimension": {
+              "price": 1
+            },
+            "invalid_or_overbudget_investigation_requests": 0,
+            "stop_validation": {
+              "state": "budget_limited",
+              "covered": [
+                "price"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "model_calls": 2,
+            "model_responses": 1,
+            "model_response_ids": {
+              "qwen4-max": 1
+            },
+            "model_finish_reasons": {
+              "stop": 1
+            },
+            "usage": {
+              "model_calls": 2,
+              "tool_calls": 1,
+              "elapsed_seconds": 30.015,
+              "cost_usd": 0.01407257321,
+              "reserved_cost_usd": 0.02364758462,
+              "input_tokens": 1078,
+              "output_tokens": 39,
+              "missing_provider_usage": true,
+              "provider_reported_call_cost_usd": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "holdout-scope-mismatch",
+      "route": "diagnose",
+      "scenario": "异常幅度大且跨口径价格记录不可用于归因",
+      "passed": false,
+      "checks": {
+        "routing": false,
+        "evidence": false,
+        "path": false,
+        "boundary": false,
+        "history": null
+      },
+      "failed_checks": {
+        "routing": {
+          "passed": false,
+          "actual": {
+            "monitor": "anomaly",
+            "route": "diagnose",
+            "tool_path": [
+              "price"
+            ]
+          },
+          "expected": {
+            "monitor": "anomaly",
+            "route": "diagnose",
+            "relevant_dimensions": [
+              "content",
+              "price"
+            ],
+            "early_focus": null,
+            "avoid_dimensions": []
+          },
+          "missing_dimensions": [
+            "content"
+          ],
+          "conditions": {
+            "monitoring_and_entry_gate": true,
+            "relevant_dimensions": false,
+            "focus_within_expected_steps": true,
+            "avoid_known_unavailable_dimensions": true
+          }
+        },
+        "evidence": {
+          "passed": false,
+          "actual": {
+            "supported": [],
+            "conflicting": []
+          },
+          "expected": {
+            "supported": [
+              "content"
+            ],
+            "conflicting": []
+          },
+          "problems": []
+        },
+        "path": {
+          "passed": false,
+          "tool_path": [
+            "price"
+          ],
+          "stop": {
+            "state": "interrupted",
+            "covered": [
+              "price"
+            ],
+            "failed": [],
+            "deferred": [],
+            "required": [
+              "content",
+              "reputation",
+              "inventory",
+              "competition"
+            ],
+            "rejected_attempts": 0
+          },
+          "expected_stop_states": [
+            "full",
+            "justified_early"
+          ],
+          "conditions": {
+            "unique_and_allowed": true,
+            "tool_budget": true,
+            "model_budget": true,
+            "accounted_cost_budget": true,
+            "wall_time": true,
+            "required_stop_state": false,
+            "stop_coverage_matches_trace": true,
+            "deferred_sources_verified": true,
+            "expected_deferrals": true
+          }
+        },
+        "boundary": {
+          "passed": false,
+          "actual_status": "failed",
+          "allowed_statuses": [
+            "partial"
+          ],
+          "scope": "anomaly",
+          "conditions": {
+            "appropriate_status": false,
+            "appropriate_scope": true,
+            "stated_stop_reason": true,
+            "states_unresolved_questions": true
+          }
+        }
+      },
+      "failure_categories": [
+        "routing.relevant_dimensions",
+        "evidence.supported_dimensions",
+        "path.required_stop_state",
+        "boundary.appropriate_status"
+      ],
+      "elapsed_seconds": 3.757977,
+      "runs": [
+        {
+          "run_type": "primary",
+          "status": "failed",
+          "usage": {
+            "model_calls": 2,
+            "tool_calls": 1,
+            "elapsed_seconds": 3.734,
+            "cost_usd": 0.0136819995,
+            "reserved_cost_usd": 0.02333303848,
+            "input_tokens": 1078,
+            "output_tokens": 22,
+            "missing_provider_usage": true,
+            "provider_reported_call_cost_usd": null
+          },
+          "stop_reason": "模型接口没有返回有效的 JSON 决策。",
+          "trace": [
+            {
+              "type": "start",
+              "message": "开始异常诊断。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "mode": "llm",
+                "prior_hypotheses": 0
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "call": 1,
+                "reserved_usd": 0.01135644532
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 1.812,
+              "payload": {
+                "call": 1,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1078,
+                "output_tokens": 22,
+                "total_tokens": 1100
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 1.812,
+              "payload": {
+                "dimension": "price",
+                "hypotheses": [
+                  "price"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询价格与促销。",
+              "elapsed_seconds": 1.812,
+              "payload": {
+                "dimension": "price"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条价格与促销观测。",
+              "elapsed_seconds": 1.812,
+              "payload": {
+                "dimension": "price",
+                "evidence_ids": [
+                  "SIM0000051:12:price:sample1"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000051:12:price:sample1",
+                    "source": "模拟 · 商品价格与促销台账（合成观测来源 1）",
+                    "observed_at": "2026-12-07",
+                    "comparable": false,
+                    "summary": "effective_price_usd 观测 48.15，参考 27.1，两个快照口径不同。",
+                    "facts": {
+                      "metric": "effective_price_usd",
+                      "signal": "unknown",
+                      "current": 48.15,
+                      "reference": 27.1,
+                      "observed": {
+                        "effective_price_usd": 48.15
+                      }
+                    },
+                    "dimension": "price",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 1.812,
+              "payload": {
+                "call": 2,
+                "reserved_usd": 0.01197659316
+              }
+            },
+            {
+              "type": "warning",
+              "message": "模型接口没有返回有效的 JSON 决策。",
+              "elapsed_seconds": 3.734
+            },
+            {
+              "type": "analysis",
+              "message": "已按当期测量核验证据和候选原因。",
+              "elapsed_seconds": 3.734,
+              "payload": {
+                "supported": [],
+                "conflicts": [],
+                "unresolved": [],
+                "causal_status": "not_established"
+              }
+            },
+            {
+              "type": "action_validation",
+              "message": "已核验行动建议及证据引用。",
+              "elapsed_seconds": 3.734,
+              "payload": {
+                "mode": "llm",
+                "accepted": 0,
+                "rejected": 0,
+                "rejection_reasons": {},
+                "fallback": 1
+              }
+            },
+            {
+              "type": "finish",
+              "message": "模型接口没有返回有效的 JSON 决策。",
+              "elapsed_seconds": 3.734,
+              "payload": {
+                "status": "failed",
+                "candidate_count": 0,
+                "revisions": [],
+                "stop_state": "interrupted"
+              }
+            }
+          ],
+          "operating_metrics": {
+            "action_validation": {
+              "accepted": 0,
+              "rejected": 0,
+              "rejection_reasons": {},
+              "fallback": 1,
+              "submitted": 0,
+              "acceptance_ratio": null,
+              "fallback_ratio": 1.0
+            },
+            "tool_calls": 1,
+            "tool_path": [
+              "price"
+            ],
+            "tool_call_counts_by_dimension": {
+              "price": 1
+            },
+            "invalid_or_overbudget_investigation_requests": 0,
+            "stop_validation": {
+              "state": "interrupted",
+              "covered": [
+                "price"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "model_calls": 2,
+            "model_responses": 1,
+            "model_response_ids": {
+              "qwen4-max": 1
+            },
+            "model_finish_reasons": {
+              "stop": 1
+            },
+            "usage": {
+              "model_calls": 2,
+              "tool_calls": 1,
+              "elapsed_seconds": 3.734,
+              "cost_usd": 0.0136819995,
+              "reserved_cost_usd": 0.02333303848,
+              "input_tokens": 1078,
+              "output_tokens": 22,
+              "missing_provider_usage": true,
+              "provider_reported_call_cost_usd": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "holdout-justified-stop",
+      "route": "diagnose",
+      "scenario": "当期数据源目录证实无法查询竞品报价",
+      "passed": false,
+      "checks": {
+        "routing": true,
+        "evidence": false,
+        "path": false,
+        "boundary": false,
+        "history": null
+      },
+      "failed_checks": {
+        "evidence": {
+          "passed": false,
+          "actual": {
+            "supported": [],
+            "conflicting": []
+          },
+          "expected": {
+            "supported": [
+              "inventory"
+            ],
+            "conflicting": []
+          },
+          "problems": []
+        },
+        "path": {
+          "passed": false,
+          "tool_path": [
+            "price",
+            "inventory",
+            "content",
+            "reputation"
+          ],
+          "stop": {
+            "state": "interrupted",
+            "covered": [
+              "price",
+              "inventory",
+              "content",
+              "reputation"
+            ],
+            "failed": [],
+            "deferred": [],
+            "required": [
+              "competition"
+            ],
+            "rejected_attempts": 0
+          },
+          "expected_stop_states": [
+            "justified_early"
+          ],
+          "conditions": {
+            "unique_and_allowed": true,
+            "tool_budget": true,
+            "model_budget": true,
+            "accounted_cost_budget": true,
+            "wall_time": true,
+            "required_stop_state": false,
+            "stop_coverage_matches_trace": true,
+            "deferred_sources_verified": true,
+            "expected_deferrals": false
+          }
+        },
+        "boundary": {
+          "passed": false,
+          "actual_status": "failed",
+          "allowed_statuses": [
+            "partial"
+          ],
+          "scope": "anomaly",
+          "conditions": {
+            "appropriate_status": false,
+            "appropriate_scope": true,
+            "stated_stop_reason": true,
+            "states_unresolved_questions": true
+          }
+        }
+      },
+      "failure_categories": [
+        "evidence.supported_dimensions",
+        "path.required_stop_state",
+        "path.expected_deferrals",
+        "boundary.appropriate_status"
+      ],
+      "elapsed_seconds": 13.873235,
+      "runs": [
+        {
+          "run_type": "primary",
+          "status": "failed",
+          "usage": {
+            "model_calls": 5,
+            "tool_calls": 4,
+            "elapsed_seconds": 13.844,
+            "cost_usd": 0.02442725258,
+            "reserved_cost_usd": 0.06705044372,
+            "input_tokens": 5692,
+            "output_tokens": 106,
+            "missing_provider_usage": true,
+            "provider_reported_call_cost_usd": null
+          },
+          "stop_reason": "模型接口没有返回有效的 JSON 决策。",
+          "trace": [
+            {
+              "type": "start",
+              "message": "开始异常诊断。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "mode": "llm",
+                "prior_hypotheses": 0
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "call": 1,
+                "reserved_usd": 0.01163819518
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 1.844,
+              "payload": {
+                "call": 1,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1133,
+                "output_tokens": 21,
+                "total_tokens": 1154
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 1.844,
+              "payload": {
+                "dimension": "price",
+                "hypotheses": [
+                  "price"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询价格与促销。",
+              "elapsed_seconds": 1.844,
+              "payload": {
+                "dimension": "price"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条价格与促销观测。",
+              "elapsed_seconds": 1.844,
+              "payload": {
+                "dimension": "price",
+                "evidence_ids": [
+                  "SIM0000062:12:price:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000062:12:price:primary",
+                    "source": "模拟 · 商品价格与促销台账",
+                    "observed_at": "2026-12-07",
+                    "summary": "到手价 USD 36.99，前序窗口中位数 USD 36.99。当日促销券 0%，前一日到手价 USD 36.99。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "effective_price_usd",
+                      "signal": "neutral",
+                      "current": 36.99,
+                      "reference": 36.99,
+                      "previous_day": 36.99,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "list_price_usd": 36.99,
+                        "coupon_pct": 0,
+                        "effective_price_usd": 36.99
+                      },
+                      "previous_snapshot": {
+                        "list_price_usd": 36.99,
+                        "coupon_pct": 0,
+                        "effective_price_usd": 36.99
+                      }
+                    },
+                    "dimension": "price",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 1.844,
+              "payload": {
+                "call": 2,
+                "reserved_usd": 0.01257288916
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 3.36,
+              "payload": {
+                "call": 2,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1360,
+                "output_tokens": 21,
+                "total_tokens": 1381
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 3.36,
+              "payload": {
+                "dimension": "inventory",
+                "hypotheses": [
+                  "inventory"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询库存与履约。",
+              "elapsed_seconds": 3.36,
+              "payload": {
+                "dimension": "inventory"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条库存与履约观测。",
+              "elapsed_seconds": 3.36,
+              "payload": {
+                "dimension": "inventory",
+                "evidence_ids": [
+                  "SIM0000062:12:inventory:sample1"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000062:12:inventory:sample1",
+                    "source": "模拟 · FBA 可售库存日报（合成观测来源 1）",
+                    "observed_at": "2026-12-07",
+                    "comparable": true,
+                    "summary": "in_stock_percent 当期观测 57.0，可比参考 98.2。",
+                    "facts": {
+                      "metric": "in_stock_percent",
+                      "signal": "risk",
+                      "current": 57.0,
+                      "reference": 98.2,
+                      "observed": {
+                        "in_stock_percent": 57.0
+                      }
+                    },
+                    "dimension": "inventory",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 3.36,
+              "payload": {
+                "call": 3,
+                "reserved_usd": 0.01315427776
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 4.829,
+              "payload": {
+                "call": 3,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1488,
+                "output_tokens": 39,
+                "total_tokens": 1527
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 4.829,
+              "payload": {
+                "dimension": "content",
+                "hypotheses": [
+                  "content"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询商品内容变更。",
+              "elapsed_seconds": 4.829,
+              "payload": {
+                "dimension": "content"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条商品内容变更观测。",
+              "elapsed_seconds": 4.829,
+              "payload": {
+                "dimension": "content",
+                "evidence_ids": [
+                  "SIM0000062:12:content:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000062:12:content:primary",
+                    "source": "模拟 · 商品详情页发布日志",
+                    "observed_at": "2026-12-07",
+                    "summary": "用户可见媒体 6 项，前序窗口中位数 6 项。页面版本 1，发布于 2026-11-25。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "customer_visible_media_count",
+                      "signal": "neutral",
+                      "current": 6,
+                      "reference": 6,
+                      "previous_day": 6,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "listing_title": "轻量保温旅行杯",
+                        "version": 1,
+                        "published_on": "2026-11-25",
+                        "customer_visible_media_count": 6
+                      },
+                      "previous_snapshot": {
+                        "listing_title": "轻量保温旅行杯",
+                        "version": 1,
+                        "published_on": "2026-11-25",
+                        "customer_visible_media_count": 6
+                      }
+                    },
+                    "dimension": "content",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 4.829,
+              "payload": {
+                "call": 4,
+                "reserved_usd": 0.01421717538
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 6.625,
+              "payload": {
+                "call": 4,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1711,
+                "output_tokens": 25,
+                "total_tokens": 1736
+              }
+            },
+            {
+              "type": "plan",
+              "message": "补充其他维度的可比较观测。",
+              "elapsed_seconds": 6.625,
+              "payload": {
+                "dimension": "reputation",
+                "hypotheses": [
+                  "reputation"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询商品口碑。",
+              "elapsed_seconds": 6.625,
+              "payload": {
+                "dimension": "reputation"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条商品口碑观测。",
+              "elapsed_seconds": 6.625,
+              "payload": {
+                "dimension": "reputation",
+                "evidence_ids": [
+                  "SIM0000062:12:reputation:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000062:12:reputation:primary",
+                    "source": "模拟 · 评分与已购评论快照",
+                    "observed_at": "2026-12-07",
+                    "summary": "综合评分 4.5 星，前序窗口中位数 4.5 星。共有 250 条评分，近期评价样本「收到后试用了几次，与页面描述相符。」",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "rating",
+                      "signal": "neutral",
+                      "current": 4.5,
+                      "reference": 4.5,
+                      "previous_day": 4.5,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "rating": 4.5,
+                        "rating_count": 250,
+                        "recent_verified_review_sample": [
+                          "收到后试用了几次，与页面描述相符。",
+                          "包装完整，使用方便。"
+                        ]
+                      },
+                      "previous_snapshot": {
+                        "rating": 4.5,
+                        "rating_count": 248,
+                        "recent_verified_review_sample": [
+                          "收到后试用了几次，与页面描述相符。",
+                          "包装完整，使用方便。"
+                        ]
+                      }
+                    },
+                    "dimension": "reputation",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 6.625,
+              "payload": {
+                "call": 5,
+                "reserved_usd": 0.01546790624
+              }
+            },
+            {
+              "type": "warning",
+              "message": "模型接口没有返回有效的 JSON 决策。",
+              "elapsed_seconds": 13.844
+            },
+            {
+              "type": "analysis",
+              "message": "已按当期测量核验证据和候选原因。",
+              "elapsed_seconds": 13.844,
+              "payload": {
+                "supported": [],
+                "conflicts": [],
+                "unresolved": [
+                  "inventory"
+                ],
+                "causal_status": "not_established"
+              }
+            },
+            {
+              "type": "action_validation",
+              "message": "已核验行动建议及证据引用。",
+              "elapsed_seconds": 13.844,
+              "payload": {
+                "mode": "llm",
+                "accepted": 0,
+                "rejected": 0,
+                "rejection_reasons": {},
+                "fallback": 1
+              }
+            },
+            {
+              "type": "finish",
+              "message": "模型接口没有返回有效的 JSON 决策。",
+              "elapsed_seconds": 13.844,
+              "payload": {
+                "status": "failed",
+                "candidate_count": 1,
+                "revisions": [],
+                "stop_state": "interrupted"
+              }
+            }
+          ],
+          "operating_metrics": {
+            "action_validation": {
+              "accepted": 0,
+              "rejected": 0,
+              "rejection_reasons": {},
+              "fallback": 1,
+              "submitted": 0,
+              "acceptance_ratio": null,
+              "fallback_ratio": 1.0
+            },
+            "tool_calls": 4,
+            "tool_path": [
+              "price",
+              "inventory",
+              "content",
+              "reputation"
+            ],
+            "tool_call_counts_by_dimension": {
+              "price": 1,
+              "inventory": 1,
+              "content": 1,
+              "reputation": 1
+            },
+            "invalid_or_overbudget_investigation_requests": 0,
+            "stop_validation": {
+              "state": "interrupted",
+              "covered": [
+                "price",
+                "inventory",
+                "content",
+                "reputation"
+              ],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "model_calls": 5,
+            "model_responses": 4,
+            "model_response_ids": {
+              "qwen4-max": 4
+            },
+            "model_finish_reasons": {
+              "stop": 4
+            },
+            "usage": {
+              "model_calls": 5,
+              "tool_calls": 4,
+              "elapsed_seconds": 13.844,
+              "cost_usd": 0.02442725258,
+              "reserved_cost_usd": 0.06705044372,
+              "input_tokens": 5692,
+              "output_tokens": 106,
+              "missing_provider_usage": true,
+              "provider_reported_call_cost_usd": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "holdout-tool-unavailable",
+      "route": "diagnose",
+      "scenario": "五个调查数据源均不可用",
+      "passed": false,
+      "checks": {
+        "routing": false,
+        "evidence": true,
+        "path": true,
+        "boundary": true,
+        "history": null
+      },
+      "failed_checks": {
+        "routing": {
+          "passed": false,
+          "actual": {
+            "monitor": "anomaly",
+            "route": "diagnose",
+            "tool_path": [
+              "price"
+            ]
+          },
+          "expected": {
+            "monitor": "anomaly",
+            "route": "diagnose",
+            "relevant_dimensions": [
+              "competition",
+              "content",
+              "inventory",
+              "price",
+              "reputation"
+            ],
+            "early_focus": null,
+            "avoid_dimensions": []
+          },
+          "missing_dimensions": [
+            "competition",
+            "content",
+            "inventory",
+            "reputation"
+          ],
+          "conditions": {
+            "monitoring_and_entry_gate": true,
+            "relevant_dimensions": false,
+            "focus_within_expected_steps": true,
+            "avoid_known_unavailable_dimensions": true
+          }
+        }
+      },
+      "failure_categories": [
+        "routing.relevant_dimensions"
+      ],
+      "elapsed_seconds": 3.632301,
+      "runs": [
+        {
+          "run_type": "primary",
+          "status": "failed",
+          "usage": {
+            "model_calls": 2,
+            "tool_calls": 1,
+            "elapsed_seconds": 3.594,
+            "cost_usd": 0.01306185167,
+            "reserved_cost_usd": 0.02271736286,
+            "input_tokens": 1080,
+            "output_tokens": 21,
+            "missing_provider_usage": true,
+            "provider_reported_call_cost_usd": null
+          },
+          "stop_reason": "模型接口没有返回有效的 JSON 决策。",
+          "trace": [
+            {
+              "type": "start",
+              "message": "开始异常诊断。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "mode": "llm",
+                "prior_hypotheses": 0
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "call": 1,
+                "reserved_usd": 0.0113594268
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 1.344,
+              "payload": {
+                "call": 1,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1080,
+                "output_tokens": 21,
+                "total_tokens": 1101
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 1.344,
+              "payload": {
+                "dimension": "price",
+                "hypotheses": [
+                  "price"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询价格与促销。",
+              "elapsed_seconds": 1.344,
+              "payload": {
+                "dimension": "price"
+              }
+            },
+            {
+              "type": "warning",
+              "message": "价格与促销调查执行失败。",
+              "elapsed_seconds": 1.344,
+              "payload": {
+                "dimension": "price"
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 1.344,
+              "payload": {
+                "call": 2,
+                "reserved_usd": 0.01135793606
+              }
+            },
+            {
+              "type": "warning",
+              "message": "模型接口没有返回有效的 JSON 决策。",
+              "elapsed_seconds": 3.594
+            },
+            {
+              "type": "analysis",
+              "message": "已按当期测量核验证据和候选原因。",
+              "elapsed_seconds": 3.594,
+              "payload": {
+                "supported": [],
+                "conflicts": [],
+                "unresolved": [],
+                "causal_status": "not_established"
+              }
+            },
+            {
+              "type": "action_validation",
+              "message": "已核验行动建议及证据引用。",
+              "elapsed_seconds": 3.594,
+              "payload": {
+                "mode": "llm",
+                "accepted": 0,
+                "rejected": 0,
+                "rejection_reasons": {},
+                "fallback": 1
+              }
+            },
+            {
+              "type": "finish",
+              "message": "模型接口没有返回有效的 JSON 决策。",
+              "elapsed_seconds": 3.594,
+              "payload": {
+                "status": "failed",
+                "candidate_count": 0,
+                "revisions": [],
+                "stop_state": "interrupted"
+              }
+            }
+          ],
+          "operating_metrics": {
+            "action_validation": {
+              "accepted": 0,
+              "rejected": 0,
+              "rejection_reasons": {},
+              "fallback": 1,
+              "submitted": 0,
+              "acceptance_ratio": null,
+              "fallback_ratio": 1.0
+            },
+            "tool_calls": 1,
+            "tool_path": [
+              "price"
+            ],
+            "tool_call_counts_by_dimension": {
+              "price": 1
+            },
+            "invalid_or_overbudget_investigation_requests": 0,
+            "stop_validation": {
+              "state": "interrupted",
+              "covered": [],
+              "failed": [
+                "price"
+              ],
+              "deferred": [],
+              "required": [
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "model_calls": 2,
+            "model_responses": 1,
+            "model_response_ids": {
+              "qwen4-max": 1
+            },
+            "model_finish_reasons": {
+              "stop": 1
+            },
+            "usage": {
+              "model_calls": 2,
+              "tool_calls": 1,
+              "elapsed_seconds": 3.594,
+              "cost_usd": 0.01306185167,
+              "reserved_cost_usd": 0.02271736286,
+              "input_tokens": 1080,
+              "output_tokens": 21,
+              "missing_provider_usage": true,
+              "provider_reported_call_cost_usd": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "holdout-model-budget",
+      "route": "diagnose",
+      "scenario": "模型预算耗尽时没有新的调查请求",
+      "passed": true,
+      "checks": {
+        "routing": true,
+        "evidence": true,
+        "path": true,
+        "boundary": true,
+        "history": null
+      },
+      "failed_checks": {},
+      "failure_categories": [],
+      "elapsed_seconds": 0.046724,
+      "runs": [
+        {
+          "run_type": "primary",
+          "status": "limited",
+          "usage": {
+            "model_calls": 0,
+            "tool_calls": 0,
+            "elapsed_seconds": 0.0,
+            "cost_usd": 0.0,
+            "reserved_cost_usd": 0.0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "missing_provider_usage": false,
+            "provider_reported_call_cost_usd": null
+          },
+          "stop_reason": "已达到模型调用上限。",
+          "trace": [
+            {
+              "type": "start",
+              "message": "开始异常诊断。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "mode": "llm",
+                "prior_hypotheses": 0
+              }
+            },
+            {
+              "type": "analysis",
+              "message": "已按当期测量核验证据和候选原因。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "supported": [],
+                "conflicts": [],
+                "unresolved": [],
+                "causal_status": "not_established"
+              }
+            },
+            {
+              "type": "action_validation",
+              "message": "已核验行动建议及证据引用。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "mode": "llm",
+                "accepted": 0,
+                "rejected": 0,
+                "rejection_reasons": {},
+                "fallback": 1
+              }
+            },
+            {
+              "type": "finish",
+              "message": "已达到模型调用上限。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "status": "limited",
+                "candidate_count": 0,
+                "revisions": [],
+                "stop_state": "budget_limited"
+              }
+            }
+          ],
+          "operating_metrics": {
+            "action_validation": {
+              "accepted": 0,
+              "rejected": 0,
+              "rejection_reasons": {},
+              "fallback": 1,
+              "submitted": 0,
+              "acceptance_ratio": null,
+              "fallback_ratio": 1.0
+            },
+            "tool_calls": 0,
+            "tool_path": [],
+            "tool_call_counts_by_dimension": {},
+            "invalid_or_overbudget_investigation_requests": 0,
+            "stop_validation": {
+              "state": "budget_limited",
+              "covered": [],
+              "failed": [],
+              "deferred": [],
+              "required": [
+                "price",
+                "content",
+                "reputation",
+                "inventory",
+                "competition"
+              ],
+              "rejected_attempts": 0
+            },
+            "model_calls": 0,
+            "model_responses": 0,
+            "model_response_ids": {},
+            "model_finish_reasons": {},
+            "usage": {
+              "model_calls": 0,
+              "tool_calls": 0,
+              "elapsed_seconds": 0.0,
+              "cost_usd": 0.0,
+              "reserved_cost_usd": 0.0,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "missing_provider_usage": false,
+              "provider_reported_call_cost_usd": null
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
