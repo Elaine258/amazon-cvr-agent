@@ -1,0 +1,102 @@
+{
+  "model_id": "qwen4-max",
+  "enable_thinking": false,
+  "currency": "USD",
+  "estimated": true,
+  "per_million_token_rates": {
+    "input": 1.49074,
+    "output": 4.47221
+  },
+  "r4_full": {
+    "cases": 19,
+    "engine_runs": 17,
+    "history_runs": 2,
+    "tool_calls": 75,
+    "external_model_requests": 92,
+    "reported_token_subtotal": {
+      "input_tokens": 172085,
+      "output_tokens": 10664,
+      "total_tokens": 182749
+    },
+    "meter_counts": {
+      "provider_reported": 16,
+      "no_external_request": 1
+    },
+    "accounted_cost_usd": 0.30422564,
+    "engine_elapsed_seconds": 196.736,
+    "case_elapsed_seconds": 197.295075
+  },
+  "r5_by_stage": {
+    "targeted": {
+      "cases": 2,
+      "engine_runs": 3,
+      "history_runs": 1,
+      "tool_calls": 10,
+      "external_model_requests": 12,
+      "reported_token_subtotal": {
+        "input_tokens": 25546,
+        "output_tokens": 1210,
+        "total_tokens": 26756
+      },
+      "meter_counts": {
+        "no_external_request": 1,
+        "provider_reported": 2
+      },
+      "accounted_cost_usd": 0.043493818,
+      "engine_elapsed_seconds": 26.25,
+      "case_elapsed_seconds": 26.300327
+    },
+    "full": {
+      "cases": 19,
+      "engine_runs": 17,
+      "history_runs": 2,
+      "tool_calls": 70,
+      "external_model_requests": 87,
+      "reported_token_subtotal": {
+        "input_tokens": 162661,
+        "output_tokens": 11244,
+        "total_tokens": 173905
+      },
+      "meter_counts": {
+        "provider_reported": 15,
+        "no_external_request": 2
+      },
+      "accounted_cost_usd": 0.292770788,
+      "engine_elapsed_seconds": 196.265,
+      "case_elapsed_seconds": 196.862877
+    },
+    "supplemental": {
+      "cases": 2,
+      "engine_runs": 2,
+      "history_runs": 0,
+      "tool_calls": 9,
+      "external_model_requests": 11,
+      "reported_token_subtotal": {
+        "input_tokens": 17575,
+        "output_tokens": 1272,
+        "total_tokens": 18847
+      },
+      "meter_counts": {
+        "provider_reported": 2
+      },
+      "accounted_cost_usd": 0.031888407,
+      "engine_elapsed_seconds": 23.047,
+      "case_elapsed_seconds": 23.082873
+    }
+  },
+  "r5_sum_including_targeted_and_supplemental": {
+    "model_requests": 110,
+    "reported_tokens": {
+      "input_tokens": 205782,
+      "output_tokens": 13726,
+      "total_tokens": 219508
+    },
+    "accounted_cost_usd": 0.368153013,
+    "case_elapsed_seconds": 246.246077
+  },
+  "scope_notes": [
+    "真实服务用量与费用预检按引擎账本汇总。仅报告可得 Token；缺失计量时费用可能包含预留。",
+    "Decision Eval 从完整诊断运行复用证据和建议，并执行规则建议对照，额外外部请求为 0。",
+    "仅统计本轮归档的三批真实运行。旧报告与真实账单独立。"
+  ]
+}

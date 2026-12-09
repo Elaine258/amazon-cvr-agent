@@ -683,7 +683,6 @@ def trusted_preflight(raw, as_of, historical):
         return []
     historic_dimensions = {item["dimension"] for item in historical}
     verified = []
-    ids = set()
     for dimension in DIMENSIONS:
         item = raw.get(dimension)
         if not isinstance(item, dict) or item.get("status") not in ("unavailable", "out_of_scope"):
@@ -694,30 +693,18 @@ def trusted_preflight(raw, as_of, historical):
             fresh = observed_date(item["observed_at"]) == as_of
         except ValueError:
             fresh = False
-        if not fresh or item["id"] in ids:
+        if not fresh:
             continue
-        ids.add(item["id"])
         verified.append({"dimension": dimension, **{key: item[key] for key in ("id", "status", "source", "observed_at")},
                          "deferral_allowed": item["status"] == "unavailable" or dimension not in historic_dimensions})
-    return verified
+    proof_counts = Counter(item["id"] for item in verified)
+    return [item for item in verified if proof_counts[item["id"]] == 1]
 
 
-def validate_stop(decision, queried, failures, preflight, budget_blocked):
-    raw_stop = decision.get("stop")
-    proposed = raw_stop.get("deferred") if isinstance(raw_stop, dict) else []
-    proposed = [item for item in proposed if isinstance(item, dict)] if isinstance(proposed, list) else []
-    remaining = [dimension for dimension in DIMENSIONS if dimension not in queried]
-    deferred = []
-    for item in preflight:
-        reason = DEFERRED_REASONS[item["status"]]
-        dimension = item["dimension"]
-        if dimension not in remaining or not item["deferral_allowed"]:
-            continue
-        if any(option.get("dimension") == dimension and option.get("reason") == reason
-               and option.get("proof_id") == item["id"] for option in proposed):
-            deferred.append({"dimension": dimension, "reason": reason, "proof_id": item["id"],
-                             "source": item["source"], "observed_at": item["observed_at"]})
-    required = [dimension for dimension in remaining if not any(item["dimension"] == dimension for item in deferred)]
+def validate_stop(queried, failures, confirmed_deferrals, budget_blocked):
+    deferred = [item for item in confirmed_deferrals if item["dimension"] not in queried]
+    deferred_dimensions = {item["dimension"] for item in deferred}
+    required = [dimension for dimension in DIMENSIONS if dimension not in queried and dimension not in deferred_dimensions]
     if queried and len(failures) == len(queried) and not required:
         state = "interrupted"
     elif required:
@@ -919,6 +906,11 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
     diagnosis_scope = "exploratory" if anomaly.get("status") == "normal" else "anomaly"
     as_of = observed_date(anomaly["date"]) if isinstance(anomaly.get("date"), str) else None
     preflight = trusted_preflight(anomaly.get("dimension_preflight"), as_of, historical)
+    confirmed_deferrals = [{"dimension": item["dimension"], "reason": DEFERRED_REASONS[item["status"]],
+                            "proof_id": item["id"], "source": item["source"], "observed_at": item["observed_at"]}
+                           for item in preflight if item["deferral_allowed"]]
+    deferred_dimensions = {item["dimension"] for item in confirmed_deferrals}
+    eligible_dimensions = [dimension for dimension in DIMENSIONS if dimension not in deferred_dimensions]
     current = {key: value for key, value in anomaly.items() if key != "dimension_preflight"}
     final = None
     model_issue = False
@@ -938,13 +930,19 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
 
     emit("start", "开始经营复核。" if diagnosis_scope == "exploratory" else "开始异常诊断。",
          mode=model.mode, prior_hypotheses=len(historical))
-    while calls < model_limit:
+    if preflight:
+        emit("preflight", "已核验当前周期的数据源可用性和适用范围。", records=preflight, deferred=confirmed_deferrals)
+    if not eligible_dimensions:
+        stop_validation = validate_stop(queried, failures, confirmed_deferrals, budget_blocked=False)
+        status, stop_reason = "insufficient", "可信预检已确认所有调查维度缺少数据或不适用，当前证据不足。"
+        emit("stop_validation", "已验证所有调查维度的延期依据。", **stop_validation)
+    while eligible_dimensions and calls < model_limit:
         if time.monotonic() >= deadline:
             stop_reason = "已达到诊断时间上限。"
             if retry_of is not None:
                 emit("model_retry_skipped", stop_reason, retry_of=retry_of, reason="deadline")
             break
-        available = [dimension for dimension in DIMENSIONS if dimension not in queried] if len(queried) < tool_limit else []
+        available = [dimension for dimension in eligible_dimensions if dimension not in queried] if len(queried) < tool_limit else []
         stage = "synthesis" if not available else "followup" if queried else "initial_plan"
         state = {"anomaly": current, "prior_hypotheses": historical, "queried": queried.copy(),
                  "evidence": evidence.copy(), "available_dimensions": available,
@@ -1034,7 +1032,7 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
         decision = reply.decision if isinstance(reply, ModelReply) and isinstance(reply.decision, dict) else {}
         if (decision.get("decision") == "finish" and isinstance(decision.get("candidates"), list)
                 and isinstance(decision.get("open_questions"), list)):
-            stop_validation = validate_stop(decision, queried, failures, preflight,
+            stop_validation = validate_stop(queried, failures, confirmed_deferrals,
                                             budget_blocked=len(queried) >= tool_limit or calls >= model_limit)
             if stop_validation["state"] == "rejected":
                 rejected_stops += 1
@@ -1083,9 +1081,9 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
     if final is None and calls == model_limit and model_issue and not dispatch_blocked and not queried:
         status = "failed"
         stop_reason = "模型未能返回有效的调查决策。"
-    if final is None:
+    if final is None and eligible_dimensions:
         previous_validation = stop_validation
-        stop_validation = validate_stop({}, queried, failures, preflight, budget_blocked=status == "limited")
+        stop_validation = validate_stop(queried, failures, confirmed_deferrals, budget_blocked=status == "limited")
         stop_validation["state"] = "budget_limited" if status == "limited" else "interrupted"
         if previous_validation and previous_validation["state"] == "rejected":
             stop_validation["last_rejected_required"] = previous_validation["required"]
@@ -1095,10 +1093,10 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
     supported = [item for item in candidates if item["assessment"] == "supported"]
     conflicts = [item for item in candidates if item["assessment"] == "mixed"]
     out_of_scope = {item["dimension"] for item in stop_validation["deferred"] if item["reason"] == "out_of_scope"}
+    qualified_dimensions = {item["dimension"] for item in evidence if claim_for_evidence(item) is not None}
+    unresolved_history = {item["dimension"] for item in revisions if item["change"] == "insufficient"}
     unverified = [dimension for dimension in DIMENSIONS if dimension not in out_of_scope
-                  and (dimension not in queried or dimension in failures
-                  or dimension in missed or not any(item["comparable"] and item["dimension"] == dimension
-                                                    for item in evidence))]
+                  and (dimension not in qualified_dimensions or dimension in missed or dimension in unresolved_history)]
     questions = []
     for item in (final or {}).get("open_questions", [])[:8]:
         if not isinstance(item, dict):
@@ -1117,7 +1115,7 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
             status, stop_reason = "conflict", "同一测量项的当前观测存在冲突，需要人工复核。"
         elif queried and len(failures) == len(queried):
             status, stop_reason = "failed", "已调查维度均执行失败。"
-        elif supported and (unverified or final.get("partial") is True):
+        elif supported and unverified:
             status, stop_reason = "partial", "已找到部分支持证据，仍有待调查或待分析项。"
         elif supported:
             status, stop_reason = "completed", "Agent 根据当前观测结束调查。"
@@ -1130,8 +1128,11 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
             questions.append("下一周期能否获得更多可比较的观测？")
         else:
             questions.append("当前异常能否在新周期重现，并获得同周期的可比较证据？")
+    model_partial_hint = (final or {}).get("partial")
     emit("analysis", "已按当期测量核验证据和候选原因。", supported=[item["dimension"] for item in supported],
-         conflicts=[item["dimension"] for item in conflicts], unresolved=missed, causal_status="not_established")
+         conflicts=[item["dimension"] for item in conflicts], unresolved=missed, causal_status="not_established",
+         investigation_state=stop_validation["state"], unverified_dimensions=unverified,
+         model_partial_hint=model_partial_hint if type(model_partial_hint) is bool else None)
     actions, action_validation = suggested_actions(anomaly, candidates, unverified, (final or {}).get("actions"), model.mode)
     emit("action_validation", "已核验行动建议及证据引用。", mode=model.mode, **action_validation)
     emit("finish", stop_reason, status=status, candidate_count=len(candidates), revisions=revisions,

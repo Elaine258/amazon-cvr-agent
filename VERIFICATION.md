@@ -191,6 +191,60 @@ Trace 区分 HTTP、连接、超时、API 封装、空内容、JSON 语法、服
 
 原有 42 项与新增 18 项模型协议和重试测试共 **60/60 通过**，前端语法检查通过。完整报告与 Trace 保留 19 个案例及两项失败，四阶段归档均位于独立 `r4` 目录。第 4、5、7 项 Issue 继续等待产品验收。 [第四轮完整 Eval](docs/eval/qwen4-max/r4/eval-qwen4-max-r4-full.json) · [完整 Trace 与逐例对比](docs/eval/qwen4-max/r4/trace-qwen4-max-r4-full.json) · [响应可观测性 Issue #7](https://github.com/Elaine258/amazon-cvr-agent/issues/7)
 
+## 第五轮诊断收尾与 Decision Eval
+
+本轮基于 `e26cf16e3b916048eeb14355f7a697994435bb89`。沿用 `qwen4-max` 非思考模式、严格 JSON Schema、紧凑输出、有限重试和单次诊断的原有 30 秒、7 次模型调用、5 次工具调用、USD 0.10 与 1,200 输出 Token 上限。原 19 例、评分及第四轮归档继续作为对照。原留出切分已参与分析，这一轮用于回归比较。
+
+两项补充诊断案例及四类 Decision Eval 评分标准在修复前冻结于 `7eb762d9beca72cd649154769f8889b9b5a277d9`。补充案例一检验竞品经可信预检确认不适用时仍能完成其他必要调查，案例二检验未经预知的价格源故障仍保持可见并保留库存证据。 [冻结提交](https://github.com/Elaine258/amazon-cvr-agent/commit/7eb762d9beca72cd649154769f8889b9b5a277d9) · [补充案例](eval_r5_cases.json) · [Decision Eval 评分](decision_eval_cases.json)
+
+### 两项引擎修复
+
+- **工具调度** 可信的当期预检在调度前生成确定性延期记录，保留维度、原因、来源、观测时间和证据 ID。无适用调查维度时，直接输出 `insufficient` 和 `justified_early`。日期错误、缺字段、重复证据 ID 或与历史待核查假设不兼容的适用范围证明，均不能提前禁用工具。未知故障仍在 Agent 实际调查时记录。 [Issue #8](https://github.com/Elaine258/amazon-cvr-agent/issues/8)
+- **诊断状态** 第四轮 `reg-retain` 已查齐五维，测量均可比，内容与竞品均得到支持，Trace 无冲突或未解决断言。据当时的代码分支推断，终态由模型的 `partial` 自述触发。现行判定分别记录调查覆盖、证据缺口、模型标记和因果边界。有可靠支持且必要调查完整时可完成，真实缺口、证据不足、冲突或预算终止保留对应状态。 [Issue #9](https://github.com/Elaine258/amazon-cvr-agent/issues/9)
+
+自动化测试原有 60 项加新增 14 项，共 **74/74 通过**，前端语法检查通过。离线 fixture 检查中原案例 19/19、补充案例 2/2，外部模型请求均为 0。真实模型结果单列于下。
+
+### 两个失败案例的定向复测
+
+| 案例 | 第四轮 | 第五轮定向结果 |
+| --- | --- | --- |
+| `reg-missing-evidence` | 调查五个已知不可用维度，Routing / Path 未通过 | 通过。零模型、零工具调用。`insufficient / justified_early`，Trace 含五条可信延期依据。 |
+| `reg-retain` | 支持证据和历史修正保留，Boundary 因终态 `partial` 失分 | 通过。主诊断覆盖五维、客观缺口为空，终态 `completed / full`，`causal_status=not_established`。 |
+
+定向共通过 **2/2**，12 次外部请求、26,756 已知 Token，记账费用 USD 0.043493818，耗时 26.30 秒。计量包括 `reg-retain` 的一轮历史诊断。实际模型自述标记为 `false`，另有自动化回归专门验证同等客观完整性下 `true` 标记也不会降级状态。 [定向报告](docs/eval/qwen4-max/r5/eval-qwen4-max-r5-targeted.json) · [定向 Trace](docs/eval/qwen4-max/r5/trace-qwen4-max-r5-targeted.json)
+
+### 完整 19 例与冻结补充案例
+
+| 指标 | 第四轮 | 第五轮 |
+| --- | ---: | ---: |
+| 案例通过 | 17/19（89.5%） | **18/19（94.7%）** |
+| 校准 / 回归 / 原留出切分 | 4/4 · 7/9 · 6/6 | 4/4 · 9/9 · 5/6 |
+| Routing | 18/19 | 19/19 |
+| Evidence | 15/15 | 14/15 |
+| Path | 18/19 | 18/19 |
+| Boundary | 18/19 | 19/19 |
+| History | 2/2 | 2/2 |
+| 外部请求 / 通过结构校验的响应 | 92 / 91 | 87 / 84 |
+| 工具调用 | 75 | 70 |
+| 已知输入 / 输出 / 总 Token | 172,085 / 10,664 / 182,749 | 162,661 / 11,244 / 173,905 |
+| 记账费用（USD） | 0.304225640 | 0.292770788 |
+| Eval 耗时（秒） | 197.30 | 196.86 |
+
+原两个失败案例在完整运行中也通过。唯一未通过的 `holdout-fulfillment-and-competitor` 已获得库存与竞品观测，但综合阶段第 6 次请求和第 7 次重试均因 `$.stop.deferred[0].proof_id` 未满足响应结构而被拒，服务均报告 `finish_reason=stop`。口碑工具故障、已取得的证据与人工核查建议保留于 Trace，诊断以 `partial / interrupted` 结束，Evidence 与 Path 失分。完整运行共记录三次 `json_schema` 错误，其中 `holdout-tool-unavailable` 的一次重试恢复成功。未记录 HTTP、连接、超时或输出截断错误。 [完整报告](docs/eval/qwen4-max/r5/eval-qwen4-max-r5-full.json) · [完整 Trace](docs/eval/qwen4-max/r5/trace-qwen4-max-r5-full.json)
+
+两个冻结补充案例均通过。已知不适用的竞品维度没有被调用，其余四个维度完成调查。未知的价格源故障仍在实际调用后记录，库存证据保留，诊断维持 `partial`。补充运行共 11 次外部请求、9 次工具调用、18,847 已知 Token，记账 USD 0.031888407，耗时 23.08 秒。三个真实阶段合计 110 次外部请求、219,508 已知 Token、记账 USD 0.368153013、246.25 秒，包含定向复测、补充案例及有历史上下文时的前置诊断。费用按现有美元单价估算。 [补充报告](docs/eval/qwen4-max/r5/eval-qwen4-max-r5-supplemental.json) · [补充 Trace](docs/eval/qwen4-max/r5/trace-qwen4-max-r5-supplemental.json) · [成本报告](docs/eval/qwen4-max/r5/cost-qwen4-max-r5.json)
+
+### 独立 Decision Eval
+
+从完整真实报告中取冻结的单因素、多因素、证据不足和证据冲突案例。使用相同诊断证据，分别给实际交付建议和纯规则重放建议打分，重放没有外部模型请求。优先级以首项行动的适配性评分，检查当前业务影响、可干预性、成本和风险。
+
+| 对象 | 综合通过 | 行动合理性 | 优先级合理性 | 决策边界 |
+| --- | ---: | ---: | ---: | ---: |
+| 实际交付（模型和规则兜底） | 3/4 | 3/4 | 3/4 | 4/4 |
+| 纯规则重放 | 3/4 | 3/4 | 3/4 | 4/4 |
+
+两组均在综合阶段被中断的多因素场景失去行动合理性和优先级分数，证据不足场景的人工补数建议通过三个维度。四例共提交 5 项模型提案，3 项通过校验，2 项因 `unverified_evidence` 被拒。实际交付共 5 项建议，模型贡献 3 项，规则兜底 2 项（40%）。样本保留了上游诊断失败的影响，尚不足以判定哪种建议来源具有更高质量。模型协议可观测性验收由 Issue #7 记录，行动质量和完整模型验收由 Issue #4、#5 继续跟踪。 [Decision Eval 明细](docs/eval/qwen4-max/r5/decision-eval-qwen4-max-r5.json) · [Issue #4](https://github.com/Elaine258/amazon-cvr-agent/issues/4) · [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5) · [Issue #7](https://github.com/Elaine258/amazon-cvr-agent/issues/7)
+
 ## 已知限制
 
 - 旧数据库中缺少独立的历史监控口径快照。升级后可保存本版的监控周期和事件。可重建的旧模拟周期保留来源标记，原有诊断、人工决定和旧恢复记录继续可查。

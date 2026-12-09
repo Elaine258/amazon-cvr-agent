@@ -393,12 +393,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="亚马逊 CVR 诊断离线案例评估")
     parser.add_argument("--mode", choices=("fixture", "llm"), required=True)
     parser.add_argument("--split", choices=(*SPLITS, "all"), default="all")
+    parser.add_argument("--case-file", type=Path, default=CASE_FILE, help="独立冻结案例集。默认使用原有 Eval 案例集。")
     parser.add_argument("--case-id", action="append", default=[], help="仅执行指定案例，可重复传入。")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         model = select_model(args.mode)
-        report = run_suite(model, args.split, case_ids=args.case_id)
+        report = run_suite(model, args.split, case_file=args.case_file, case_ids=args.case_id)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     except (OSError, ValueError) as error:
