@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Archived the December 9, 2026 `qwen4-max` live interface probe, calibration Eval report, and Agent Trace. The probe passed, and all four calibration cases passed with 15 live model calls. [Calibration archive](docs/eval/qwen4-max/calibration/) · [Verification results](VERIFICATION.md#qwen4-max-真实模型校准归档)
+- Recorded model and fallback action counts, per-case outcomes, token usage, estimated USD cost, and elapsed time. Live regression, holdout evaluation, and final acceptance remain tracked in [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5).
+
 ## v1.0.0-alpha
 
 Initial development baseline. Workflow verification has been performed with simulated data and a local fixture policy. Final product acceptance is pending.

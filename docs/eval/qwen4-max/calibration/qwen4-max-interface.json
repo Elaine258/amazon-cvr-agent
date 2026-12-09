@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "connection_status": "connected",
+  "requested_model": "qwen4-max",
+  "response_model": "qwen4-max",
+  "json_structured_output": true,
+  "probe_payload_matches": true,
+  "input_tokens": 55,
+  "output_tokens": 8,
+  "total_tokens": 63,
+  "latency_seconds": 1.89,
+  "estimated_cost_usd": 0.00011776838,
+  "finish_reason": "stop",
+  "external_model_requests": 1
+}

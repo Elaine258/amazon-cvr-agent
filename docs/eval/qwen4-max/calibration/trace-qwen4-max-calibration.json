@@ -1,0 +1,1346 @@
+{
+  "model_id": "qwen4-max",
+  "model_mode": "llm",
+  "split": "calibration",
+  "generated_at": "2026-12-09T07:24:20.052315+00:00",
+  "summary": {
+    "cases": 4,
+    "passed": 4,
+    "pass_rate": 1.0,
+    "checks": {
+      "routing": {
+        "passed": 4,
+        "applicable": 4,
+        "rate": 1.0
+      },
+      "evidence": {
+        "passed": 3,
+        "applicable": 3,
+        "rate": 1.0
+      },
+      "path": {
+        "passed": 4,
+        "applicable": 4,
+        "rate": 1.0
+      },
+      "boundary": {
+        "passed": 4,
+        "applicable": 4,
+        "rate": 1.0
+      },
+      "history": {
+        "passed": 0,
+        "applicable": 0,
+        "rate": null
+      }
+    },
+    "disposition_counts": {
+      "diagnose": 3,
+      "block_data": 1
+    },
+    "primary_diagnoses": 3,
+    "primary_status_counts": {
+      "completed": 1,
+      "insufficient": 1,
+      "limited": 1
+    },
+    "primary_stop_state_counts": {
+      "full": 2,
+      "budget_limited": 1
+    },
+    "primary_action_source_counts": {
+      "llm": 3,
+      "fallback": 2
+    },
+    "primary_action_source_rates": {
+      "llm": 0.6,
+      "fallback": 0.4
+    },
+    "failed_cases": [],
+    "completed_rate": 0.3333333333333333,
+    "expected_diagnosis_disposition_rate": 1.0,
+    "elapsed_seconds": 42.686481,
+    "usage_including_history": {
+      "engine_runs": 3,
+      "history_runs": 0,
+      "tool_calls": 11,
+      "model_calls": 15,
+      "external_model_requests": 15,
+      "reported_token_subtotal": {
+        "input_tokens": 21794,
+        "output_tokens": 2684,
+        "total_tokens": 24478
+      },
+      "meter_counts": {
+        "provider_reported": 3
+      },
+      "accounted_cost_usd": 0.044492599,
+      "engine_elapsed_seconds": 42.593
+    }
+  },
+  "case_traces": [
+    {
+      "id": "cal-reputation-price",
+      "route": "diagnose",
+      "runs": [
+        {
+          "run_type": "primary",
+          "status": "completed",
+          "usage": {
+            "model_calls": 6,
+            "tool_calls": 5,
+            "elapsed_seconds": 19.266,
+            "cost_usd": 0.01943327402,
+            "reserved_cost_usd": 0.0808651193,
+            "input_tokens": 9250,
+            "output_tokens": 1262,
+            "missing_provider_usage": false,
+            "provider_reported_call_cost_usd": null
+          },
+          "stop_reason": "Agent 根据当前观测结束调查。",
+          "trace": [
+            {
+              "type": "start",
+              "message": "开始异常诊断。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "mode": "llm",
+                "prior_hypotheses": 0
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "call": 1,
+                "reserved_usd": 0.01135644532
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 2.079,
+              "payload": {
+                "call": 1,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1078,
+                "output_tokens": 21,
+                "total_tokens": 1099
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 2.079,
+              "payload": {
+                "dimension": "price",
+                "hypotheses": [
+                  "price"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询价格与促销。",
+              "elapsed_seconds": 2.079,
+              "payload": {
+                "dimension": "price"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条价格与促销观测。",
+              "elapsed_seconds": 2.079,
+              "payload": {
+                "dimension": "price",
+                "evidence_ids": [
+                  "SIM0000031:12:price:sample1"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000031:12:price:sample1",
+                    "source": "模拟 · 商品价格与促销台账（合成观测来源 1）",
+                    "observed_at": "2026-12-07",
+                    "comparable": true,
+                    "summary": "effective_price_usd 当期观测 39.35，可比参考 30.35。",
+                    "facts": {
+                      "metric": "effective_price_usd",
+                      "signal": "risk",
+                      "current": 39.35,
+                      "reference": 30.35,
+                      "observed": {
+                        "effective_price_usd": 39.35
+                      }
+                    },
+                    "dimension": "price",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 2.079,
+              "payload": {
+                "call": 2,
+                "reserved_usd": 0.01195125058
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 4.0,
+              "payload": {
+                "call": 2,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1212,
+                "output_tokens": 21,
+                "total_tokens": 1233
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 4.0,
+              "payload": {
+                "dimension": "inventory",
+                "hypotheses": [
+                  "inventory"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询库存与履约。",
+              "elapsed_seconds": 4.0,
+              "payload": {
+                "dimension": "inventory"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条库存与履约观测。",
+              "elapsed_seconds": 4.0,
+              "payload": {
+                "dimension": "inventory",
+                "evidence_ids": [
+                  "SIM0000031:12:inventory:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000031:12:inventory:primary",
+                    "source": "模拟 · FBA 可售库存日报",
+                    "observed_at": "2026-12-07",
+                    "summary": "可售覆盖 98.5%，前序窗口中位数 98.2%。可售库存 198 件，预计 2 天送达。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "in_stock_percent",
+                      "signal": "neutral",
+                      "current": 98.5,
+                      "reference": 98.2,
+                      "previous_day": 99.5,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "in_stock_percent": 98.5,
+                        "sellable_units": 198,
+                        "delivery_days": 2,
+                        "coverage": "美国站本商品的全部 FBA 日报覆盖区域"
+                      },
+                      "previous_snapshot": {
+                        "in_stock_percent": 99.5,
+                        "sellable_units": 252,
+                        "delivery_days": 2,
+                        "coverage": "美国站本商品的全部 FBA 日报覆盖区域"
+                      }
+                    },
+                    "dimension": "inventory",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 4.0,
+              "payload": {
+                "call": 3,
+                "reserved_usd": 0.01304694448
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 6.141,
+              "payload": {
+                "call": 3,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1450,
+                "output_tokens": 21,
+                "total_tokens": 1471
+              }
+            },
+            {
+              "type": "plan",
+              "message": "补充其他维度的可比较观测。",
+              "elapsed_seconds": 6.141,
+              "payload": {
+                "dimension": "content",
+                "hypotheses": [
+                  "content"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询商品内容变更。",
+              "elapsed_seconds": 6.141,
+              "payload": {
+                "dimension": "content"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条商品内容变更观测。",
+              "elapsed_seconds": 6.141,
+              "payload": {
+                "dimension": "content",
+                "evidence_ids": [
+                  "SIM0000031:12:content:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000031:12:content:primary",
+                    "source": "模拟 · 商品详情页发布日志",
+                    "observed_at": "2026-12-07",
+                    "summary": "用户可见媒体 6 项，前序窗口中位数 6 项。页面版本 1，发布于 2026-11-25。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "customer_visible_media_count",
+                      "signal": "neutral",
+                      "current": 6,
+                      "reference": 6,
+                      "previous_day": 6,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "listing_title": "便携式户外坐垫",
+                        "version": 1,
+                        "published_on": "2026-11-25",
+                        "customer_visible_media_count": 6
+                      },
+                      "previous_snapshot": {
+                        "listing_title": "便携式户外坐垫",
+                        "version": 1,
+                        "published_on": "2026-11-25",
+                        "customer_visible_media_count": 6
+                      }
+                    },
+                    "dimension": "content",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 6.141,
+              "payload": {
+                "call": 4,
+                "reserved_usd": 0.0141098421
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 8.922,
+              "payload": {
+                "call": 4,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1671,
+                "output_tokens": 24,
+                "total_tokens": 1695
+              }
+            },
+            {
+              "type": "plan",
+              "message": "补充其他维度的可比较观测。",
+              "elapsed_seconds": 8.922,
+              "payload": {
+                "dimension": "reputation",
+                "hypotheses": [
+                  "reputation"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询商品口碑。",
+              "elapsed_seconds": 8.922,
+              "payload": {
+                "dimension": "reputation"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条商品口碑观测。",
+              "elapsed_seconds": 8.922,
+              "payload": {
+                "dimension": "reputation",
+                "evidence_ids": [
+                  "SIM0000031:12:reputation:sample1"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000031:12:reputation:sample1",
+                    "source": "模拟 · 评分与已购评论快照（合成观测来源 1）",
+                    "observed_at": "2026-12-07",
+                    "comparable": true,
+                    "summary": "rating 当期观测 3.7，可比参考 4.6。",
+                    "facts": {
+                      "metric": "rating",
+                      "signal": "risk",
+                      "current": 3.7,
+                      "reference": 4.6,
+                      "observed": {
+                        "rating": 3.7
+                      }
+                    },
+                    "dimension": "reputation",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 8.922,
+              "payload": {
+                "call": 5,
+                "reserved_usd": 0.01464948998
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 10.766,
+              "payload": {
+                "call": 5,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1791,
+                "output_tokens": 39,
+                "total_tokens": 1830
+              }
+            },
+            {
+              "type": "plan",
+              "message": "补充其他维度的可比较观测。",
+              "elapsed_seconds": 10.766,
+              "payload": {
+                "dimension": "competition",
+                "hypotheses": [
+                  "competition"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询外部竞争环境。",
+              "elapsed_seconds": 10.766,
+              "payload": {
+                "dimension": "competition"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条外部竞争环境观测。",
+              "elapsed_seconds": 10.766,
+              "payload": {
+                "dimension": "competition",
+                "evidence_ids": [
+                  "SIM0000031:12:competition:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000031:12:competition:primary",
+                    "source": "模拟 · 同类竞品报价快照",
+                    "observed_at": "2026-12-07",
+                    "summary": "到手价 USD 33.31，前序窗口中位数 USD 33.31。可比竞品 SIMCOMP031，当日促销券 0%。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "competitor_offer_usd",
+                      "signal": "neutral",
+                      "current": 33.31,
+                      "reference": 33.31,
+                      "previous_day": 33.31,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "competitor_id": "SIMCOMP031",
+                        "competitor_list_price_usd": 33.31,
+                        "competitor_coupon_pct": 0,
+                        "competitor_offer_usd": 33.31
+                      },
+                      "previous_snapshot": {
+                        "competitor_id": "SIMCOMP031",
+                        "competitor_list_price_usd": 33.31,
+                        "competitor_coupon_pct": 0,
+                        "competitor_offer_usd": 33.31
+                      }
+                    },
+                    "dimension": "competition",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 10.766,
+              "payload": {
+                "call": 6,
+                "reserved_usd": 0.01575114684
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 19.266,
+              "payload": {
+                "call": 6,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 2048,
+                "output_tokens": 1136,
+                "total_tokens": 3184
+              }
+            },
+            {
+              "type": "stop_validation",
+              "message": "已核验调查覆盖情况。",
+              "elapsed_seconds": 19.266,
+              "payload": {
+                "state": "full",
+                "covered": [
+                  "price",
+                  "inventory",
+                  "content",
+                  "reputation",
+                  "competition"
+                ],
+                "failed": [],
+                "deferred": [],
+                "required": []
+              }
+            },
+            {
+              "type": "analysis",
+              "message": "已按当期测量核验证据和候选原因。",
+              "elapsed_seconds": 19.266,
+              "payload": {
+                "supported": [
+                  "price",
+                  "reputation"
+                ],
+                "conflicts": [],
+                "unresolved": [],
+                "causal_status": "not_established"
+              }
+            },
+            {
+              "type": "action_validation",
+              "message": "已核验行动建议及证据引用。",
+              "elapsed_seconds": 19.266,
+              "payload": {
+                "mode": "llm",
+                "accepted": 3,
+                "rejected": 0,
+                "rejection_reasons": {},
+                "fallback": 0
+              }
+            },
+            {
+              "type": "finish",
+              "message": "Agent 根据当前观测结束调查。",
+              "elapsed_seconds": 19.266,
+              "payload": {
+                "status": "completed",
+                "candidate_count": 5,
+                "revisions": [
+                  {
+                    "dimension": "price",
+                    "change": "new",
+                    "label": "报价或促销条件变化",
+                    "reason": "本周期出现与该候选原因相关的新观测。"
+                  },
+                  {
+                    "dimension": "reputation",
+                    "change": "new",
+                    "label": "商品评分或近期反馈变化",
+                    "reason": "本周期出现与该候选原因相关的新观测。"
+                  }
+                ],
+                "stop_state": "full"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cal-normal-manual",
+      "route": "diagnose",
+      "runs": [
+        {
+          "run_type": "primary",
+          "status": "insufficient",
+          "usage": {
+            "model_calls": 6,
+            "tool_calls": 5,
+            "elapsed_seconds": 14.937,
+            "cost_usd": 0.01755494547,
+            "reserved_cost_usd": 0.08198019282,
+            "input_tokens": 9145,
+            "output_tokens": 877,
+            "missing_provider_usage": false,
+            "provider_reported_call_cost_usd": null
+          },
+          "stop_reason": "当前观测不足以支持明确的候选原因。",
+          "trace": [
+            {
+              "type": "start",
+              "message": "开始经营复核。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "mode": "llm",
+                "prior_hypotheses": 0
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "call": 1,
+                "reserved_usd": 0.0110016492
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 1.625,
+              "payload": {
+                "call": 1,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 942,
+                "output_tokens": 21,
+                "total_tokens": 963
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 1.625,
+              "payload": {
+                "dimension": "price",
+                "hypotheses": [
+                  "price"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询价格与促销。",
+              "elapsed_seconds": 1.625,
+              "payload": {
+                "dimension": "price"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条价格与促销观测。",
+              "elapsed_seconds": 1.625,
+              "payload": {
+                "dimension": "price",
+                "evidence_ids": [
+                  "SIM0000031:12:price:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000031:12:price:primary",
+                    "source": "模拟 · 商品价格与促销台账",
+                    "observed_at": "2026-12-07",
+                    "summary": "到手价 USD 32.99，前序窗口中位数 USD 32.99。当日促销券 0%，前一日到手价 USD 32.99。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "effective_price_usd",
+                      "signal": "neutral",
+                      "current": 32.99,
+                      "reference": 32.99,
+                      "previous_day": 32.99,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "list_price_usd": 32.99,
+                        "coupon_pct": 0,
+                        "effective_price_usd": 32.99
+                      },
+                      "previous_snapshot": {
+                        "list_price_usd": 32.99,
+                        "coupon_pct": 0,
+                        "effective_price_usd": 32.99
+                      }
+                    },
+                    "dimension": "price",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 1.625,
+              "payload": {
+                "call": 2,
+                "reserved_usd": 0.01193634318
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 3.5,
+              "payload": {
+                "call": 2,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1169,
+                "output_tokens": 21,
+                "total_tokens": 1190
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 3.5,
+              "payload": {
+                "dimension": "content",
+                "hypotheses": [
+                  "content"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询商品内容变更。",
+              "elapsed_seconds": 3.5,
+              "payload": {
+                "dimension": "content"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条商品内容变更观测。",
+              "elapsed_seconds": 3.5,
+              "payload": {
+                "dimension": "content",
+                "evidence_ids": [
+                  "SIM0000031:12:content:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000031:12:content:primary",
+                    "source": "模拟 · 商品详情页发布日志",
+                    "observed_at": "2026-12-07",
+                    "summary": "用户可见媒体 6 项，前序窗口中位数 6 项。页面版本 1，发布于 2026-11-25。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "customer_visible_media_count",
+                      "signal": "neutral",
+                      "current": 6,
+                      "reference": 6,
+                      "previous_day": 6,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "listing_title": "便携式户外坐垫",
+                        "version": 1,
+                        "published_on": "2026-11-25",
+                        "customer_visible_media_count": 6
+                      },
+                      "previous_snapshot": {
+                        "listing_title": "便携式户外坐垫",
+                        "version": 1,
+                        "published_on": "2026-11-25",
+                        "customer_visible_media_count": 6
+                      }
+                    },
+                    "dimension": "content",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 3.5,
+              "payload": {
+                "call": 3,
+                "reserved_usd": 0.0129992408
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 4.765,
+              "payload": {
+                "call": 3,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1390,
+                "output_tokens": 23,
+                "total_tokens": 1413
+              }
+            },
+            {
+              "type": "plan",
+              "message": "补充其他维度的可比较观测。",
+              "elapsed_seconds": 4.765,
+              "payload": {
+                "dimension": "reputation",
+                "hypotheses": [
+                  "reputation"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询商品口碑。",
+              "elapsed_seconds": 4.765,
+              "payload": {
+                "dimension": "reputation"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条商品口碑观测。",
+              "elapsed_seconds": 4.765,
+              "payload": {
+                "dimension": "reputation",
+                "evidence_ids": [
+                  "SIM0000031:12:reputation:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000031:12:reputation:primary",
+                    "source": "模拟 · 评分与已购评论快照",
+                    "observed_at": "2026-12-07",
+                    "summary": "综合评分 4.5 星，前序窗口中位数 4.5 星。共有 177 条评分，近期评价样本「收到后试用了几次，与页面描述相符。」",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "rating",
+                      "signal": "neutral",
+                      "current": 4.5,
+                      "reference": 4.5,
+                      "previous_day": 4.5,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "rating": 4.5,
+                        "rating_count": 177,
+                        "recent_verified_review_sample": [
+                          "收到后试用了几次，与页面描述相符。",
+                          "包装完整，使用方便。"
+                        ]
+                      },
+                      "previous_snapshot": {
+                        "rating": 4.5,
+                        "rating_count": 175,
+                        "recent_verified_review_sample": [
+                          "收到后试用了几次，与页面描述相符。",
+                          "包装完整，使用方便。"
+                        ]
+                      }
+                    },
+                    "dimension": "reputation",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 4.765,
+              "payload": {
+                "call": 4,
+                "reserved_usd": 0.01424997166
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 6.25,
+              "payload": {
+                "call": 4,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1637,
+                "output_tokens": 21,
+                "total_tokens": 1658
+              }
+            },
+            {
+              "type": "plan",
+              "message": "补充其他维度的可比较观测。",
+              "elapsed_seconds": 6.25,
+              "payload": {
+                "dimension": "inventory",
+                "hypotheses": [
+                  "inventory"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询库存与履约。",
+              "elapsed_seconds": 6.25,
+              "payload": {
+                "dimension": "inventory"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条库存与履约观测。",
+              "elapsed_seconds": 6.25,
+              "payload": {
+                "dimension": "inventory",
+                "evidence_ids": [
+                  "SIM0000031:12:inventory:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000031:12:inventory:primary",
+                    "source": "模拟 · FBA 可售库存日报",
+                    "observed_at": "2026-12-07",
+                    "summary": "可售覆盖 98.5%，前序窗口中位数 98.2%。可售库存 198 件，预计 2 天送达。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "in_stock_percent",
+                      "signal": "neutral",
+                      "current": 98.5,
+                      "reference": 98.2,
+                      "previous_day": 99.5,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "in_stock_percent": 98.5,
+                        "sellable_units": 198,
+                        "delivery_days": 2,
+                        "coverage": "美国站本商品的全部 FBA 日报覆盖区域"
+                      },
+                      "previous_snapshot": {
+                        "in_stock_percent": 99.5,
+                        "sellable_units": 252,
+                        "delivery_days": 2,
+                        "coverage": "美国站本商品的全部 FBA 日报覆盖区域"
+                      }
+                    },
+                    "dimension": "inventory",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 6.25,
+              "payload": {
+                "call": 5,
+                "reserved_usd": 0.01534566556
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 8.578,
+              "payload": {
+                "call": 5,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1875,
+                "output_tokens": 39,
+                "total_tokens": 1914
+              }
+            },
+            {
+              "type": "plan",
+              "message": "补充其他维度的可比较观测。",
+              "elapsed_seconds": 8.578,
+              "payload": {
+                "dimension": "competition",
+                "hypotheses": [
+                  "competition"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询外部竞争环境。",
+              "elapsed_seconds": 8.578,
+              "payload": {
+                "dimension": "competition"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条外部竞争环境观测。",
+              "elapsed_seconds": 8.578,
+              "payload": {
+                "dimension": "competition",
+                "evidence_ids": [
+                  "SIM0000031:12:competition:primary"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000031:12:competition:primary",
+                    "source": "模拟 · 同类竞品报价快照",
+                    "observed_at": "2026-12-07",
+                    "summary": "到手价 USD 33.31，前序窗口中位数 USD 33.31。可比竞品 SIMCOMP031，当日促销券 0%。",
+                    "comparable": true,
+                    "facts": {
+                      "metric": "competitor_offer_usd",
+                      "signal": "neutral",
+                      "current": 33.31,
+                      "reference": 33.31,
+                      "previous_day": 33.31,
+                      "reference_from": "2026-11-30",
+                      "reference_to": "2026-12-06",
+                      "observed": {
+                        "competitor_id": "SIMCOMP031",
+                        "competitor_list_price_usd": 33.31,
+                        "competitor_coupon_pct": 0,
+                        "competitor_offer_usd": 33.31
+                      },
+                      "previous_snapshot": {
+                        "competitor_id": "SIMCOMP031",
+                        "competitor_list_price_usd": 33.31,
+                        "competitor_coupon_pct": 0,
+                        "competitor_offer_usd": 33.31
+                      }
+                    },
+                    "dimension": "competition",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 8.578,
+              "payload": {
+                "call": 6,
+                "reserved_usd": 0.01644732242
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 14.937,
+              "payload": {
+                "call": 6,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 2132,
+                "output_tokens": 752,
+                "total_tokens": 2884
+              }
+            },
+            {
+              "type": "stop_validation",
+              "message": "已核验调查覆盖情况。",
+              "elapsed_seconds": 14.937,
+              "payload": {
+                "state": "full",
+                "covered": [
+                  "price",
+                  "content",
+                  "reputation",
+                  "inventory",
+                  "competition"
+                ],
+                "failed": [],
+                "deferred": [],
+                "required": []
+              }
+            },
+            {
+              "type": "analysis",
+              "message": "已按当期测量核验证据和候选原因。",
+              "elapsed_seconds": 14.937,
+              "payload": {
+                "supported": [],
+                "conflicts": [],
+                "unresolved": [],
+                "causal_status": "not_established"
+              }
+            },
+            {
+              "type": "action_validation",
+              "message": "已核验行动建议及证据引用。",
+              "elapsed_seconds": 14.937,
+              "payload": {
+                "mode": "llm",
+                "accepted": 0,
+                "rejected": 1,
+                "rejection_reasons": {
+                  "unverified_intent": 1
+                },
+                "fallback": 1
+              }
+            },
+            {
+              "type": "finish",
+              "message": "当前观测不足以支持明确的候选原因。",
+              "elapsed_seconds": 14.937,
+              "payload": {
+                "status": "insufficient",
+                "candidate_count": 5,
+                "revisions": [],
+                "stop_state": "full"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cal-low-volume",
+      "route": "block_data",
+      "runs": []
+    },
+    {
+      "id": "cal-tool-budget",
+      "route": "diagnose",
+      "runs": [
+        {
+          "run_type": "primary",
+          "status": "limited",
+          "usage": {
+            "model_calls": 3,
+            "tool_calls": 1,
+            "elapsed_seconds": 8.39,
+            "cost_usd": 0.00750437971,
+            "reserved_cost_usd": 0.03492352998,
+            "input_tokens": 3399,
+            "output_tokens": 545,
+            "missing_provider_usage": false,
+            "provider_reported_call_cost_usd": null
+          },
+          "stop_reason": "已达到本次诊断的预算上限，仍有维度待调查。",
+          "trace": [
+            {
+              "type": "start",
+              "message": "开始异常诊断。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "mode": "llm",
+                "prior_hypotheses": 0
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 0.0,
+              "payload": {
+                "call": 1,
+                "reserved_usd": 0.01135495458
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 1.75,
+              "payload": {
+                "call": 1,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1077,
+                "output_tokens": 39,
+                "total_tokens": 1116
+              }
+            },
+            {
+              "type": "plan",
+              "message": "根据当期指标建立候选调查方向。",
+              "elapsed_seconds": 1.75,
+              "payload": {
+                "dimension": "price",
+                "hypotheses": [
+                  "price"
+                ]
+              }
+            },
+            {
+              "type": "tool_call",
+              "message": "查询价格与促销。",
+              "elapsed_seconds": 1.75,
+              "payload": {
+                "dimension": "price"
+              }
+            },
+            {
+              "type": "tool_result",
+              "message": "获取 1 条价格与促销观测。",
+              "elapsed_seconds": 1.75,
+              "payload": {
+                "dimension": "price",
+                "evidence_ids": [
+                  "SIM0000003:12:price:missing"
+                ],
+                "evidence": [
+                  {
+                    "id": "SIM0000003:12:price:missing",
+                    "source": "模拟 · 商品价格与促销台账",
+                    "observed_at": "2026-12-07",
+                    "summary": "当期或前序窗口缺少可比快照，无法判断该维度的变化。",
+                    "comparable": false,
+                    "facts": {
+                      "signal": "unknown",
+                      "metric": "effective_price_usd",
+                      "coverage": "missing"
+                    },
+                    "dimension": "price",
+                    "simulated": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 1.75,
+              "payload": {
+                "call": 2,
+                "reserved_usd": 0.0117842877
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 3.515,
+              "payload": {
+                "call": 2,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1161,
+                "output_tokens": 22,
+                "total_tokens": 1183
+              }
+            },
+            {
+              "type": "warning",
+              "message": "Agent 请求的调查无效或超出工具预算，未执行。",
+              "elapsed_seconds": 3.515,
+              "payload": {
+                "call": 2
+              }
+            },
+            {
+              "type": "model_request",
+              "message": "请求 Agent 更新调查计划。",
+              "elapsed_seconds": 3.515,
+              "payload": {
+                "call": 3,
+                "reserved_usd": 0.0117842877
+              }
+            },
+            {
+              "type": "model_response",
+              "message": "收到模型 JSON 响应。",
+              "elapsed_seconds": 8.39,
+              "payload": {
+                "call": 3,
+                "model": "qwen4-max",
+                "finish_reason": "stop",
+                "input_tokens": 1161,
+                "output_tokens": 484,
+                "total_tokens": 1645
+              }
+            },
+            {
+              "type": "stop_validation",
+              "message": "调查预算限制后续覆盖。",
+              "elapsed_seconds": 8.39,
+              "payload": {
+                "state": "budget_limited",
+                "covered": [
+                  "price"
+                ],
+                "failed": [],
+                "deferred": [],
+                "required": [
+                  "content",
+                  "reputation",
+                  "inventory",
+                  "competition"
+                ]
+              }
+            },
+            {
+              "type": "analysis",
+              "message": "已按当期测量核验证据和候选原因。",
+              "elapsed_seconds": 8.39,
+              "payload": {
+                "supported": [],
+                "conflicts": [],
+                "unresolved": [],
+                "causal_status": "not_established"
+              }
+            },
+            {
+              "type": "action_validation",
+              "message": "已核验行动建议及证据引用。",
+              "elapsed_seconds": 8.39,
+              "payload": {
+                "mode": "llm",
+                "accepted": 0,
+                "rejected": 3,
+                "rejection_reasons": {
+                  "unverified_intent": 3
+                },
+                "fallback": 1
+              }
+            },
+            {
+              "type": "finish",
+              "message": "已达到本次诊断的预算上限，仍有维度待调查。",
+              "elapsed_seconds": 8.39,
+              "payload": {
+                "status": "limited",
+                "candidate_count": 0,
+                "revisions": [],
+                "stop_state": "budget_limited"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
