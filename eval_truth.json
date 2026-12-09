@@ -1,0 +1,130 @@
+{
+  "scope": "固定回归样例，所有记录均为模拟。此文件由测试加载。",
+  "seed": 42,
+  "settings": {
+    "history_window": 8,
+    "min_history": 5,
+    "min_sessions": 100
+  },
+  "cases": [
+    {
+      "asin": "SIM0000001",
+      "cycle": 11,
+      "scenario": "正常",
+      "expected_monitor_status": "normal",
+      "expected_supported_dimensions": []
+    },
+    {
+      "asin": "SIM0000001",
+      "cycle": 12,
+      "scenario": "单因素",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": ["price"],
+      "designed_cause": "商品到手价上升 USD 8"
+    },
+    {
+      "asin": "SIM0000002",
+      "cycle": 12,
+      "scenario": "多因素",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": ["content", "competition"],
+      "designed_cause": "商品页面可见媒体从六项减至两项，可比竞品新增 25% 促销券"
+    },
+    {
+      "asin": "SIM0000003",
+      "cycle": 12,
+      "scenario": "证据不足",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": [],
+      "designed_cause": null
+    },
+    {
+      "asin": "SIM0000004",
+      "cycle": 12,
+      "scenario": "证据冲突",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": [],
+      "expected_conflicting_dimensions": ["inventory"],
+      "designed_cause": null
+    },
+    {
+      "asin": "SIM0000005",
+      "cycle": 12,
+      "scenario": "连续异常初诊",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": ["reputation"],
+      "designed_cause": "评分下降 0.6 星，近期评论集中提及密封问题"
+    },
+    {
+      "asin": "SIM0000006",
+      "cycle": 12,
+      "scenario": "数据不足",
+      "expected_monitor_status": "insufficient",
+      "expected_supported_dimensions": []
+    },
+    {
+      "asin": "SIM0000007",
+      "cycle": 12,
+      "scenario": "履约异常",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": ["inventory"],
+      "designed_cause": "FBA 可售覆盖降至 58%，预计送达时间延至 7 天"
+    },
+    {
+      "asin": "SIM0000008",
+      "cycle": 12,
+      "scenario": "竞争异常",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": ["competition"],
+      "designed_cause": "可比竞品新增 22% 促销券"
+    },
+    {
+      "asin": "SIM0000001",
+      "cycle": 13,
+      "scenario": "历史假设被当前证据修正",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": ["inventory"],
+      "expected_counter_dimensions": ["price"],
+      "designed_cause": "价格回到历史水平，FBA 可售覆盖降至 58%，预计送达时间延至 7 天"
+    },
+    {
+      "asin": "SIM0000002",
+      "cycle": 13,
+      "scenario": "多因素持续",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": ["content", "competition"],
+      "designed_cause": "页面媒体条目低于历史水平，且可比竞品继续促销"
+    },
+    {
+      "asin": "SIM0000005",
+      "cycle": 13,
+      "scenario": "连续异常复诊",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": ["reputation"],
+      "designed_cause": "评分持续低于历史水平，近期评论集中提及密封问题"
+    },
+    {
+      "asin": "SIM0000001",
+      "cycle": 14,
+      "scenario": "指标恢复",
+      "expected_monitor_status": "normal",
+      "expected_supported_dimensions": []
+    },
+    {
+      "asin": "SIM0000005",
+      "cycle": 14,
+      "scenario": "连续第三期异常",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": ["reputation"],
+      "designed_cause": "评分持续低于历史水平"
+    },
+    {
+      "asin": "SIM0000030",
+      "cycle": 15,
+      "scenario": "后续周期新异常",
+      "expected_monitor_status": "anomaly",
+      "expected_supported_dimensions": ["inventory"],
+      "designed_cause": "FBA 可售覆盖降至 58%，预计送达时间延至 7 天"
+    }
+  ]
+}

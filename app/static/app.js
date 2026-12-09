@@ -1,0 +1,564 @@
+"use strict";
+
+const sections = {
+  overview: ["经营监控", "经营监控中心", "chart"],
+  anomalies: ["异常管理", "异常管理中心", "alert"],
+  agent: ["Agent 诊断", "Agent 诊断中心", "activity"],
+  decisions: ["决策辅助", "决策辅助中心", "check"],
+  history: ["历史诊断", "历史诊断中心", "history"],
+  settings: ["系统管理", "系统管理", "settings"],
+};
+
+const icons = {
+  chart: '<path d="M3 3v14h14M6 13l3-4 3 2 4-5"/>',
+  alert: '<path d="M8.7 3.8 2.4 15a1 1 0 0 0 .9 1.5h13.4a1 1 0 0 0 .9-1.5L11.3 3.8a1.5 1.5 0 0 0-2.6 0Z"/><path d="M10 8v3m0 2.5h.01"/>',
+  activity: '<path d="M2 10h4l3-6 3 12 3-6h3"/>',
+  check: '<rect x="3.5" y="3.5" width="13" height="13" rx="2"/><path d="m7 10 2 2 4-4"/>',
+  history: '<path d="M3 4v4h4m-3.9-.5a7 7 0 1 1 .9 7.1M10 6.5V10l3 1.5"/>',
+  settings: '<path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="1.5" fill="white"/><circle cx="13" cy="10" r="1.5" fill="white"/><circle cx="9" cy="15" r="1.5" fill="white"/>',
+  boxes: '<rect x="3" y="3" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1"/>',
+  people: '<circle cx="8" cy="6.5" r="2.5"/><path d="M3.5 16v-1.5a3 3 0 0 1 3-3h3a3 3 0 0 1 3 3V16m1-11a2.5 2.5 0 0 1 0 4.8m1 1.9a3 3 0 0 1 2.5 3V16"/>',
+  scan: '<path d="M16 7a6 6 0 0 0-10.3-1L4 8m0-4v4h4m-4 5a6 6 0 0 0 10.3 1l1.7-2m0 4v-4h-4"/>',
+  next: '<path d="M3 10h13m-5-5 5 5-5 5"/>',
+  calendar: '<rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M6.5 3v3m7-3v3M3 8.5h14"/>',
+};
+
+const monitorStatuses = {
+  normal: ["正常", "good"], anomaly: ["转化异常", "bad"], insufficient: ["数据不足", "warn"],
+};
+const diagnosticStatuses = {
+  pending: ["待诊断", "warn"], diagnosed: ["已诊断", "good"], working: ["诊断中", "info"],
+  normal: ["正常", "good"], insufficient: ["数据不足", "warn"],
+};
+const resultStatuses = {
+  completed: ["正常完成", "good"], partial: ["部分完成", "info"], insufficient: ["证据不足", "warn"],
+  conflict: ["证据冲突", "bad"], limited: ["资源受限", "warn"], failed: ["执行失败", "bad"],
+};
+const decisions = {accept: ["采纳", "good"], defer: ["暂缓", "warn"], reject: ["不采纳", "bad"]};
+const revisions = {retained: ["保留", "good"], revised: ["修正", "info"], overturned: ["推翻", "warn"], new: ["新增", "info"], insufficient: ["证据不足", "warn"]};
+const dimensions = {price: "价格与促销", content: "商品内容", reputation: "商品口碑", inventory: "库存与履约", competition: "竞争环境"};
+const models = {fixture: ["模拟 Agent", "warn"], llm: ["真实模型模式", "good"], unconfigured: ["模型未配置", "bad"]};
+const jobKinds = {auto: "自动监控诊断", diagnose: "人工诊断", manual: "人工诊断", monitor: "重新扫描", advance: "推进周期"};
+const jobStates = {queued: ["排队中", "warn"], running: ["运行中", "info"], complete: ["完成", "good"], completed: ["完成", "good"], failed: ["失败", "bad"]};
+const eventKinds = {
+  job_start: "任务开始", job_finish: "任务结束", job_failed: "任务失败", start: "开始调查", plan: "调查计划",
+  model_request: "模型调用", model_error: "模型错误", model_answer: "模型返回", tool_call: "工具调用",
+  tool_result: "工具结果", tool_error: "工具错误", evidence: "证据", analysis: "证据分析", finish: "停止调查",
+  stop_rejected: "继续调查要求", stop_validation: "停止条件核验", action_validation: "行动建议核验",
+  budget: "预算", warning: "异常", error: "错误", recovery: "指标恢复", dispatch: "调度", scan: "监控扫描",
+};
+const assessmentLabels = {supported: "有支持证据", mixed: "证据冲突", unresolved: "仍待调查", insufficient: "证据不足", contradicted: "有反对证据"};
+const sufficiencyLabels = {supporting: ["有支持证据", "good"], insufficient: ["证据不足", "warn"], conflicting: ["证据冲突", "bad"]};
+const count = new Intl.NumberFormat("zh-CN");
+const percent = new Intl.NumberFormat("zh-CN", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const main = document.querySelector("#main");
+const view = {
+  state: null, selected: null, job: null, query: "", status: "", page: 1, size: 10, busy: false,
+  timer: null, error: null, settingsDraft: {}, decisionDrafts: {}, manualAsin: "",
+};
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[char]);
+}
+
+function icon(name, size = 17) {
+  return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || ""}</svg>`;
+}
+
+function fmtNumber(value) { return Number.isFinite(value) ? count.format(value) : "—"; }
+function fmtRate(value) { return Number.isFinite(value) ? percent.format(value) : "—"; }
+function points(value, digits = 2) { return Number.isFinite(value) ? `${value > 0 ? "+" : ""}${(value * 100).toFixed(digits)} pp` : "—"; }
+function fmtMoney(value, digits = 4) { return Number.isFinite(value) ? `$${value.toFixed(digits)}` : "—"; }
+function fmtTime(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.valueOf()) ? String(value) : date.toLocaleString("zh-CN", {hour12: false});
+}
+function tag(label, tone = "") { return `<span class="tag ${tone}">${escapeHtml(label)}</span>`; }
+function stateTag(collection, value, fallback = "—") { return tag(...(Object.hasOwn(collection, value) ? collection[value] : [value || fallback])); }
+function listOf(items) { return Array.isArray(items) ? items : []; }
+function currentPage() {
+  const [section, id] = location.hash.slice(1).split("/");
+  return {section: Object.hasOwn(sections, section) ? section : "overview", id: id || null};
+}
+function product(asin) { return view.state?.catalog?.[asin] || {}; }
+function asins() { return listOf(view.state?.scan?.rows); }
+function ranked() { return listOf(view.state?.scan?.ranked); }
+function allHistory() { return listOf(view.state?.history).slice().sort((a, b) => (b.cycle - a.cycle) || String(b.created_at).localeCompare(String(a.created_at))); }
+function summary() {
+  const raw = view.state.scan?.summary || {};
+  return {
+    ...raw,
+    total: raw.total_asins ?? raw.total ?? asins().length,
+    normal: raw.normal_count ?? raw.normal ?? asins().filter(row => row.status === "normal").length,
+    anomaly: raw.anomaly_count ?? raw.anomaly ?? ranked().length,
+    insufficient: raw.insufficient_count ?? raw.insufficient ?? asins().filter(row => row.status === "insufficient").length,
+    pending: raw.pending_count ?? ranked().filter(row => !hasDiagnosis(row)).length,
+  };
+}
+function hasDiagnosis(row) {
+  if (row.diagnostic_status) return row.diagnostic_status === "diagnosed";
+  return listOf(view.state.history).some(result => result.asin === row.asin && result.cycle === row.cycle && !["failed", "limited"].includes(result.status));
+}
+
+function heading(title, detail, actions = "") {
+  return `<div class="section-title"><div><h1>${title}</h1>${detail ? `<p>${detail}</p>` : ""}</div>${actions ? `<div class="actions">${actions}</div>` : ""}</div>`;
+}
+function panel(title, content, detail = "", action = "", padded = true) {
+  return `<section class="panel"><div class="panel-head"><div><h2>${title}</h2>${detail ? `<p>${detail}</p>` : ""}</div>${action}</div>${padded ? `<div class="panel-content">${content}</div>` : content}</section>`;
+}
+function empty(message) { return `<p class="empty">${escapeHtml(message)}</p>`; }
+function callout(message, tone = "") { return `<div class="callout ${tone}" role="status">${escapeHtml(message)}</div>`; }
+function disableWhileBusy() { return view.busy || view.state?.active_job ? "disabled" : ""; }
+function modelTag(value) { return stateTag(models, value); }
+
+function renderChrome() {
+  const {section} = currentPage();
+  const [label] = sections[section];
+  document.querySelector("#breadcrumb").textContent = label;
+  const anomalies = view.state ? summary().anomaly : 0;
+  document.querySelector("#nav").innerHTML = Object.entries(sections).map(([key, [name, , glyph]]) =>
+    `<a href="#${key}" aria-label="${name}" ${section === key ? 'aria-current="page"' : ""}>${icon(glyph)}<span class="nav-label">${name}</span>${key === "anomalies" && anomalies ? `<span class="nav-count" aria-hidden="true">${fmtNumber(anomalies)}</span>` : ""}</a>`
+  ).join("");
+  const current = view.state;
+  document.querySelector("#top-actions").innerHTML = current ? `
+    ${tag("模拟数据", "warn")}
+    <div class="cycle-chip">${icon("calendar", 15)} 周期 ${fmtNumber(current.cycle)} <span aria-hidden="true">·</span> ${escapeHtml(current.date)}</div>
+    <button type="button" class="button" data-command="monitor" ${disableWhileBusy()}>${icon("scan", 15)} 扫描商品池</button>
+    <button type="button" class="button primary" data-command="advance" ${disableWhileBusy()}>推进周期 ${icon("next", 15)}</button>` : "";
+}
+
+function render() {
+  renderChrome();
+  main.setAttribute("aria-busy", "false");
+  if (!view.state) {
+    main.innerHTML = `<div class="stack">${heading("经营监控中心", "")}${callout(view.error || "正在载入当前经营周期…", view.error ? "error" : "")}${view.error ? '<div><button class="button" data-command="reload">重新载入</button></div>' : ""}</div>`;
+    return;
+  }
+  const {section, id} = currentPage();
+  const pages = {overview, anomalies, agent, decisions: decisionPage, history: historyPage, settings: systemPage};
+  const job = view.state.active_job;
+  const jobNote = job && section !== "agent" ? `<div class="callout between" role="status"><div>${stateTag(jobStates, job.status)} ${escapeHtml(jobKinds[job.kind] || job.kind || "后台任务")} ${job.asin ? `· ${escapeHtml(job.asin)}` : ""}</div><a class="text-link nowrap" href="#agent">查看执行进度 →</a></div>` : "";
+  main.innerHTML = `<div class="stack">${jobNote}${pages[section](id)}</div>`;
+}
+
+function kpi(label, value, note, glyph, tone = "") {
+  return `<section class="panel kpi-card"><div class="kpi-label"><span>${label}</span><span class="kpi-icon ${tone}">${icon(glyph, 16)}</span></div><strong class="kpi-value number">${value}</strong><p class="kpi-note">${note}</p></section>`;
+}
+
+function chart() {
+  const all = listOf(view.state.trend).slice(-12);
+  const trend = all.filter(item => Number.isFinite(item.cvr));
+  if (!trend.length) return empty("当前周期暂无可比 CVR 记录");
+  const width = 610, height = 200, left = 49, right = 19, top = 16, bottom = 29;
+  const dataMin = Math.min(...trend.map(item => item.cvr));
+  const dataMax = Math.max(...trend.map(item => item.cvr));
+  const range = Math.max(dataMax - dataMin, 0.008);
+  const yMin = Math.max(0, dataMin - range * .20);
+  const yMax = dataMax + range * .20;
+  const x = index => all.length === 1 ? (width + left - right) / 2 : left + index * (width - left - right) / (all.length - 1);
+  const y = value => top + (height - top - bottom) * (yMax - value) / (yMax - yMin);
+  const grid = Array.from({length: 4}, (_, index) => {
+    const value = yMin + (yMax - yMin) * index / 3;
+    return `<line x1="${left}" x2="${width - right}" y1="${y(value)}" y2="${y(value)}" class="gridline"/><text class="axis" x="${left - 7}" y="${y(value) + 4}" text-anchor="end">${fmtRate(value)}</text>`;
+  }).join("");
+  const segments = [[]];
+  const dots = all.map((item, index) => {
+    if (!Number.isFinite(item.cvr)) {
+      if (segments.at(-1).length) segments.push([]);
+      return "";
+    }
+    const cx = x(index), cy = y(item.cvr), latest = index === all.length - 1;
+    segments.at(-1).push([cx, cy]);
+    return `<circle cx="${cx}" cy="${cy}" r="${latest ? 5 : 3}" fill="${latest ? "#146653" : "#fff"}" stroke="#146653" stroke-width="${latest ? 2 : 1.5}"><title>周期 ${escapeHtml(item.cycle)} · ${escapeHtml(item.date)} · ${fmtRate(item.cvr)}</title></circle>`;
+  }).join("");
+  const paths = segments.filter(points => points.length > 1).map(points => {
+    const line = points.map(point => point.join(",")).join(" ");
+    const base = height - bottom;
+    return `<polygon points="${points[0][0]},${base} ${line} ${points.at(-1)[0]},${base}" fill="url(#trend-fill)"/><polyline points="${line}" fill="none" stroke="#146653" stroke-width="2.3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  }).join("");
+  const ticks = all.map((item, index) => (all.length <= 8 || index % 2 === 0 || index === all.length - 1)
+    ? `<text class="axis" x="${x(index)}" y="${height - 9}" text-anchor="middle">${escapeHtml(item.cycle)}</text>` : "").join("");
+  const dates = trend.map(item => `周期 ${item.cycle} ${fmtRate(item.cvr)}`).join("，");
+  return `<div class="chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(dates)}"><defs><linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#d9efe6"/><stop offset="1" stop-color="#f4faf7"/></linearGradient></defs>${grid}${ticks}${paths}${dots}</svg></div>`;
+}
+
+function priorityItems() {
+  const items = ranked().slice(0, 4);
+  return items.length ? `<ol class="priority-list">${items.map((row, index) => `<li><span class="rank">${fmtNumber(row.priority ?? index + 1)}</span><div><a class="priority-name text-link" href="#anomalies/${encodeURIComponent(row.asin)}">${escapeHtml(product(row.asin).name || row.asin)}</a><span class="priority-id">${escapeHtml(row.asin)}</span></div><div class="priority-value number">${points(row.contribution, 3)}<small>潜在贡献</small></div></li>`).join("")}</ol>` : empty("当前周期未识别到转化异常");
+}
+
+function overview() {
+  const totals = summary();
+  const prior = listOf(view.state.trend).at(-2);
+  const delta = Number.isFinite(prior?.cvr) && Number.isFinite(totals.cvr) ? totals.cvr - prior.cvr : null;
+  const comparison = delta == null ? "当前可比样本" : `<span class="${delta >= 0 ? "positive" : "negative"}">${points(delta)}</span> 较上一周期`;
+  const top = [kpi("监控商品", fmtNumber(totals.total), `${fmtNumber(totals.normal)} 个正常 · ${fmtNumber(totals.insufficient)} 个数据不足`, "boxes", "neutral"),
+    kpi("商品池 CVR", fmtRate(totals.cvr), comparison, "chart"),
+    kpi("转化异常", fmtNumber(totals.anomaly), `${fmtNumber(totals.pending)} 个待诊断`, "alert", "warn"),
+    kpi("商品池 Sessions", fmtNumber(totals.total_sessions), `${fmtNumber(totals.units)} 件可比样本订购量`, "people", "neutral")].join("");
+  return `${heading("经营监控中心", "监控商品池转化表现，按潜在整体 CVR 改善贡献处理异常。", modelTag(view.state.model_mode))}
+    <div class="kpi-grid">${top}</div>
+    <div class="dashboard-grid">${panel("商品池 CVR 趋势", chart(), "可比样本订购件数 ÷ 可比样本 Sessions", tag(`最近 ${Math.min(listOf(view.state.trend).length, 12)} 期`, "good"), false)}
+    ${panel("优先诊断", priorityItems(), "按潜在整体 CVR 改善贡献排序", '<a class="text-link nowrap" href="#anomalies">查看全部 →</a>', false)}</div>
+    ${panel("商品池状态", '<div id="product-table">' + renderProducts() + '</div>', "在商品行发起人工诊断或查看当期结果。", productFilters(), false)}`;
+}
+
+function productFilters() {
+  return `<div class="filters"><label class="sr-only" for="product-search">查找商品</label><input id="product-search" class="input" type="search" value="${escapeHtml(view.query)}" placeholder="搜索 ASIN 或商品名称" autocomplete="off">
+    <label class="sr-only" for="product-filter">筛选状态</label><select id="product-filter" class="select"><option value="">全部状态</option>${Object.entries(monitorStatuses).map(([key, [title]]) => `<option value="${key}" ${view.status === key ? "selected" : ""}>${title}</option>`).join("")}</select></div>`;
+}
+
+function resultFor(row) {
+  return allHistory().find(result => result.asin === row.asin && result.cycle === row.cycle);
+}
+function rowAction(row) {
+  const result = resultFor(row);
+  const diagnose = `<button type="button" class="link-button" data-diagnose="${escapeHtml(row.asin)}" ${disableWhileBusy()}>主动诊断</button>`;
+  return result ? `<div class="actions"><a class="text-link nowrap" href="#agent/${encodeURIComponent(result.id)}">查看诊断</a>${diagnose}</div>` : diagnose;
+}
+
+function renderProducts() {
+  const query = view.query.trim().toLowerCase();
+  const rows = asins().filter(row => (!view.status || view.status === row.status) && (!query || `${row.asin} ${product(row.asin).name || ""}`.toLowerCase().includes(query)))
+    .sort((a, b) => ((a.priority ?? Infinity) - (b.priority ?? Infinity)) || a.asin.localeCompare(b.asin));
+  if (!rows.length) return empty("没有符合筛选条件的商品");
+  const pageCount = Math.ceil(rows.length / view.size);
+  view.page = Math.max(1, Math.min(view.page, pageCount));
+  const start = (view.page - 1) * view.size;
+  const subset = rows.slice(start, start + view.size);
+  const body = subset.map(row => `<tr><td class="product-cell"><strong>${escapeHtml(product(row.asin).name || row.asin)}</strong><small>${escapeHtml(row.asin)}${product(row.asin).category ? ` · ${escapeHtml(product(row.asin).category)}` : ""}</small></td>
+    <td>${stateTag(monitorStatuses, row.status)}${row.status === "insufficient" && row.quality ? `<small class="skip-reason">${escapeHtml(row.quality)}</small>` : ""}</td><td class="number">${fmtNumber(row.sessions)}</td><td class="number">${fmtNumber(row.units)}</td><td class="number ${row.status === "anomaly" ? "negative" : ""}">${fmtRate(row.cvr)}</td>
+    <td class="number">${fmtRate(row.baseline)}</td><td class="number">${fmtRate(row.lcl)}</td><td>${rowAction(row)}</td></tr>`).join("");
+  return `<div class="table-scroll"><table aria-label="商品池状态"><thead><tr><th>商品 / ASIN</th><th>监控状态</th><th>Sessions</th><th>订购件数</th><th>当前 CVR</th><th>历史基准</th><th>异常下限</th><th>操作</th></tr></thead><tbody>${body}</tbody></table></div>
+    <div class="table-footer between"><span>显示 ${fmtNumber(start + 1)}–${fmtNumber(start + subset.length)}，共 ${fmtNumber(rows.length)} 个商品</span><div class="actions"><button type="button" class="button small" data-page="${view.page - 1}" ${view.page <= 1 ? "disabled" : ""}>上一页</button><span class="number">${view.page} / ${pageCount}</span><button type="button" class="button small" data-page="${view.page + 1}" ${view.page >= pageCount ? "disabled" : ""}>下一页</button></div></div>`;
+}
+
+function anomalies(id) {
+  const rows = ranked();
+  const pending = summary().pending;
+  const target = id ? rows.find(row => encodeURIComponent(row.asin) === id) : null;
+  const body = rows.map(row => {
+    const status = row.diagnostic_status || (hasDiagnosis(row) ? "diagnosed" : "pending");
+    const episode = row.episode;
+    return `<tr ${row === target ? 'class="selected-row"' : ""}><td><span class="rank">${fmtNumber(row.priority)}</span></td><td class="product-cell"><strong>${escapeHtml(product(row.asin).name || row.asin)}</strong><small>${escapeHtml(row.asin)}${episode?.status === "open" ? ` · 持续 ${fmtNumber(episode.duration_cycles)} 期` : ""}</small></td>
+      <td class="number negative">${fmtRate(row.cvr)}</td><td class="number">${fmtRate(row.baseline)}</td><td class="number">${fmtRate(row.lcl)}</td><td class="number">${fmtNumber(row.sessions)}</td><td class="number positive">${points(row.contribution, 3)}</td>
+      <td>${stateTag(diagnosticStatuses, status)}${row.auto_skip_reason ? `<small class="skip-reason">${escapeHtml(row.auto_skip_reason)}</small>` : ""}</td><td>${rowAction(row)}</td></tr>`;
+  }).join("");
+  const table = rows.length ? `<div class="table-scroll"><table aria-label="异常诊断队列"><thead><tr><th>优先级</th><th>商品 / ASIN</th><th>当前 CVR</th><th>历史基准</th><th>异常下限</th><th>Sessions</th><th>改善贡献</th><th>诊断状态</th><th>操作</th></tr></thead><tbody>${body}</tbody></table></div>` : empty("当前周期未发现转化异常");
+  const options = asins().map(row => `<option value="${escapeHtml(row.asin)}">${escapeHtml(product(row.asin).name || row.asin)}</option>`).join("");
+  const manual = `<form id="manual-form" class="inline-form"><label class="field"><span>商品 ASIN</span><input class="input" name="asin" required list="asin-options" placeholder="输入或选择 ASIN" value="${escapeHtml(view.manualAsin || target?.asin)}" autocomplete="off"></label><datalist id="asin-options">${options}</datalist><button type="submit" class="button primary" ${disableWhileBusy()}>发起诊断</button></form>`;
+  return `${heading("异常管理中心", "按改善贡献查看当期异常和待诊断原因。", tag(`${pending} 个待诊断`, "warn"))}${panel("当期异常清单", table, "改善贡献以商品池 CVR 的百分点表示。贡献相同的商品按异常持续期优先。", tag(`${rows.length} 个异常`), false)}${panel("主动诊断", manual, "可选择任意商品。主动诊断仍需通过数据检查并使用当前周期预算。")}`;
+}
+
+function recordFor(id) {
+  const records = allHistory();
+  return records.find(result => encodeURIComponent(result.id) === id) || records.find(result => result.id === view.selected) || records[0] || null;
+}
+
+function recordList(page, selected, records = allHistory()) {
+  if (!records.length) return empty("暂无诊断记录");
+  const recordLinks = records.map(result => `<a class="record" href="#${page}/${encodeURIComponent(result.id)}" aria-current="${result.id === selected?.id}"><div class="between"><strong>${escapeHtml(product(result.asin).name || result.asin)}</strong>${stateTag(resultStatuses, result.status)}</div><small>${escapeHtml(result.asin)} · 周期 ${fmtNumber(result.cycle)} · ${result.trigger === "manual" ? "人工" : "自动"}</small></a>`);
+  return `<div class="listbox" aria-label="诊断记录">${recordLinks.join("")}</div>`;
+}
+
+function resultHeader(result) {
+  const a = result.anomaly || {};
+  const episode = a.episode;
+  const stop = result.stop_validation;
+  const stopLabels = {full: "调查覆盖已核验", justified_early: "有依据提前停止", budget_limited: "预算限制覆盖", interrupted: "调查中断"};
+  return `<div class="detail-stack"><div class="tags">${stateTag(resultStatuses, result.status)}${modelTag(result.model_mode)}${tag(result.trigger === "manual" ? "人工发起" : "自动诊断")}${tag(`周期 ${fmtNumber(result.cycle)}`)}${result.diagnosis_scope === "exploratory" ? tag("探索性诊断", "info") : ""}</div>
+    <div class="diagnosis-grid"><div><small>当前 CVR</small><strong>${fmtRate(a.cvr)}</strong></div><div><small>历史基准</small><strong>${fmtRate(a.baseline)}</strong></div><div><small>异常下限</small><strong>${fmtRate(a.lcl)}</strong></div><div><small>Sessions</small><strong>${fmtNumber(a.sessions)}</strong></div></div>
+    ${episode ? `<p class="muted">异常始于第 ${fmtNumber(episode.opened_cycle)} 期，已持续 ${fmtNumber(episode.duration_cycles)} 期。事前基准 ${fmtRate(episode.reference_cvr)}，冻结恢复阈值 ${fmtRate(episode.recovery_threshold_cvr)}。</p>` : ""}
+    ${stop && Object.hasOwn(stopLabels, stop.state) ? `<p class="muted">${stopLabels[stop.state]}。已查询 ${listOf(stop.covered).length} 个维度，已验证跳过 ${listOf(stop.deferred).length} 个维度。${listOf(stop.required).length ? `仍待核验 ${escapeHtml(stop.required.map(key => dimensions[key] || key).join("、"))}。` : ""}</p>` : ""}
+    ${a.quality ? `<p class="muted">${escapeHtml(a.quality)}</p>` : ""}</div>`;
+}
+
+function trace(events) {
+  if (!listOf(events).length) return empty("暂无执行事件");
+  return `<ol class="timeline">${events.map((event, index) => {
+    const type = event.type || event.event || "event";
+    const payload = event.payload ?? event.details;
+    const time = event.timestamp || event.time || event.at;
+    const elapsed = Number.isFinite(event.elapsed_seconds) ? `+${event.elapsed_seconds.toFixed(3)} 秒` : null;
+    return `<li>${tag(eventKinds[type] || type, /error|failed/.test(type) ? "bad" : "info")}<small class="event-index">${time ? escapeHtml(fmtTime(time)) : (elapsed || index + 1)}${event.asin ? ` · ${escapeHtml(event.asin)}` : ""}</small><p>${escapeHtml(event.message || event.summary || "")}</p>
+      ${payload !== undefined && payload !== null ? `<details><summary>事件数据</summary><pre class="evidence-facts">${escapeHtml(JSON.stringify(payload, null, 2))}</pre></details>` : ""}</li>`;
+  }).join("")}</ol>`;
+}
+
+function evidenceList(items) {
+  if (!listOf(items).length) return `<p class="quiet">暂无证据</p>`;
+  return `<div class="evidence-grid">${items.map(item => {
+    if (typeof item !== "object" || item === null) return `<div class="detail-card">${escapeHtml(item)}</div>`;
+    return `<article class="detail-card"><div class="between"><h3>${escapeHtml(dimensions[item.dimension] || item.source || "调查证据")}</h3>${item.comparable === false ? tag("不可比", "warn") : ""}</div>
+      <p>${escapeHtml(item.summary)}</p><p class="quiet"><small>${escapeHtml(item.source || "来源未提供")} · ${escapeHtml(item.observed_at || "时间未提供")}${item.id ? ` · ${escapeHtml(item.id)}` : ""}</small></p>
+      ${item.facts && Object.keys(item.facts).length ? `<details><summary>观测明细</summary><pre class="evidence-facts">${escapeHtml(JSON.stringify(item.facts, null, 2))}</pre></details>` : ""}</article>`;
+  }).join("")}</div>`;
+}
+
+function usage(used) {
+  if (!used) return "";
+  const values = [
+    ["工具调用", fmtNumber(used.tool_calls ?? used.tools)], ["模型调用", fmtNumber(used.model_calls)], ["耗时", Number.isFinite(used.seconds ?? used.elapsed_seconds) ? `${(used.seconds ?? used.elapsed_seconds).toFixed(2)} 秒` : "—"], ["成本", fmtMoney(used.cost_usd ?? used.cost)],
+  ];
+  return `<div class="usage">${values.filter(([, value]) => value !== "—").map(([label, value]) => tag(`${label} ${value}`)).join("")}</div>`;
+}
+
+function agent(id) {
+  const result = recordFor(id);
+  const active = view.state.active_job;
+  const job = !id ? active || (view.job ? listOf(view.state.jobs).find(entry => entry.id === view.job) : null) : null;
+  const chosenAsin = job?.asin || result?.asin;
+  let detail = "";
+  if (job?.status === "running" || job?.status === "queued") {
+    detail = panel(`正在执行 · ${escapeHtml(jobKinds[job.kind] || job.kind || "诊断")}`, trace(job.events), chosenAsin ? `商品 ${escapeHtml(chosenAsin)}` : "正在处理商品池中的调度任务。", stateTag(jobStates, job.status));
+  } else if (result) {
+    detail = `<div class="detail-stack">${panel(escapeHtml(product(result.asin).name || result.asin), `${resultHeader(result)}${usage(result.usage)}`, escapeHtml(result.asin), `<a class="button small" href="#decisions/${encodeURIComponent(result.id)}">查看决策建议 ${icon("next", 14)}</a>`)}
+      ${panel("执行轨迹", trace(result.trace), "调查计划、工具调用、证据提取和停止事件。")}
+      ${panel("调查证据", evidenceList(result.evidence))}</div>`;
+  } else if (job) {
+    detail = panel("最近一项任务", `${job.error ? callout(job.error, "error") : ""}${trace(job.events)}`, escapeHtml(jobKinds[job.kind] || job.kind || "系统任务"), stateTag(jobStates, job.status));
+  } else {
+    detail = panel("调查详情", empty("在异常管理中心发起诊断，或扫描商品池以触发自动诊断。"));
+  }
+  return `${heading("Agent 诊断中心", "跟踪调查进度，检查每次工具调用和取得的证据。", active && id ? '<a class="button" href="#agent">查看进行中任务</a>' : modelTag(view.state.model_mode))}
+    <div class="split">${panel("诊断记录", recordList("agent", result), "选择商品查看单次调查。", "", false)}${detail}</div>`;
+}
+
+function bulletList(items, fallback) {
+  return listOf(items).length ? `<ul class="bullet-list">${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : `<p class="quiet">${escapeHtml(fallback)}</p>`;
+}
+
+function candidateList(candidates) {
+  if (!listOf(candidates).length) return empty("此次诊断未形成候选原因");
+  return candidates.map(item => `<article class="detail-card"><div class="between"><h3>${escapeHtml(item.label || dimensions[item.dimension] || "候选原因")}</h3>${tag(assessmentLabels[item.assessment] || item.assessment || "待验证", /mixed|insuff|unresolved/.test(item.assessment || "") ? "warn" : "info")}</div>
+    ${listOf(item.claims).some(claim => claim?.statement) ? `<div><h4>已校验的观测</h4>${bulletList(item.claims.map(claim => claim?.statement).filter(Boolean))}</div>` : ""}
+    ${item.hypothesis ? `<p class="muted">待验证假设 · ${escapeHtml(item.hypothesis)}</p>` : ""}<div class="group-title positive">支持证据</div>${evidenceList(item.support)}<div class="group-title negative">反对证据</div>${evidenceList(item.oppose)}</article>`).join("");
+}
+
+const rankingFactorLabels = {
+  business_impact: "业务影响", evidence_reliability: "证据可靠性", intervenability: "可干预性",
+  urgency: "紧迫性", execution_cost: "执行成本", risk: "风险",
+};
+
+function actionList(actions) {
+  if (!listOf(actions).length) return empty("暂无行动建议");
+  const origins = {llm: "模型建议", fixture: "模拟策略建议", fallback: "规则建议"};
+  return actions.map(item => {
+    const factors = Object.entries(item.ranking_factors || {}).filter(([key, value]) => Object.hasOwn(rankingFactorLabels, key) && (typeof value === "string" || Number.isFinite(value)));
+    const evidence = listOf(item.evidence_ids);
+    const order = Number.isInteger(item.rank) ? `处理顺序 ${item.rank}` : item.priority ? `优先级 ${item.priority}` : "";
+    return `<article class="detail-card"><div class="between"><h3>${escapeHtml(item.title)}</h3>${order ? tag(order, "info") : ""}</div>
+      ${item.detail ? `<p>${escapeHtml(item.detail)}</p>` : ""}${item.reason ? `<p>建议依据 ${escapeHtml(item.reason)}</p>` : ""}
+      ${item.ranking_reason ? `<p>排序依据 ${escapeHtml(item.ranking_reason)}</p>` : ""}
+      ${origins[item.source] ? tag(origins[item.source]) : ""}${evidence.length ? `<p class="quiet"><small>关联证据 ${escapeHtml(evidence.join("、"))}</small></p>` : ""}
+      ${factors.length ? `<details><summary>查看各项权衡</summary>${bulletList(factors.map(([key, value]) => `${rankingFactorLabels[key]} ${value}${Number.isFinite(value) ? "/3" : ""}`))}</details>` : ""}</article>`;
+  }).join("");
+}
+
+function decisionPage(id) {
+  const result = recordFor(id);
+  const prior = typeof result?.decision === "object" ? result?.decision : null;
+  let detail = panel("决策详情", empty("完成一次诊断后，可在这里查看候选原因和行动建议。"));
+  if (result) {
+    const draft = view.decisionDrafts[result.id] || prior;
+    const form = `<form id="decision-form" class="detail-stack"><input type="hidden" name="id" value="${escapeHtml(result.id)}"><label class="field"><span>处理决定</span><select class="select" name="choice" required><option value="">请选择</option>${Object.entries(decisions).map(([value, [label]]) => `<option value="${value}" ${draft?.choice === value ? "selected" : ""}>${label}</option>`).join("")}</select></label><label class="field"><span>决策备注</span><textarea name="note" placeholder="记录安排、复核依据或暂缓原因" maxlength="1000">${escapeHtml(draft?.note)}</textarea></label><div class="actions"><button class="button primary" type="submit" ${disableWhileBusy()}>保存决策</button>${prior?.saved_at ? `<small class="muted">上次保存 ${escapeHtml(fmtTime(prior.saved_at))}</small>` : ""}</div></form>`;
+    detail = `<div class="detail-stack">${panel(escapeHtml(product(result.asin).name || result.asin), resultHeader(result), escapeHtml(result.asin), prior ? stateTag(decisions, prior.choice) : tag("待人工决策", "warn"))}
+      ${panel("候选原因与证据", candidateList(result.candidates), "结合支持证据、反对证据和证据充分性判断候选原因。", `${result.evidence_sufficiency ? stateTag(sufficiencyLabels, result.evidence_sufficiency) : ""}${result.causal_status === "not_established" ? tag("因果关系待验证") : ""}`)}
+      ${panel("行动建议", actionList(result.actions))}
+      ${panel("未解决问题与局限", `<div class="detail-stack">${result.stop_reason ? callout(`停止原因：${result.stop_reason}`) : ""}<div><h3>未解决问题</h3>${bulletList(result.open_questions, "此次诊断未记录待调查问题")}</div><div><h3>能力局限</h3>${bulletList(result.limitations, "此次诊断未记录额外局限")}</div></div>`)}
+      ${panel("人工决策", form, "保存经营判断，以便后续周期复诊时查阅。")}</div>`;
+  }
+  return `${heading("决策辅助中心", "核对候选原因与证据，记录对行动建议的处理决定。")}
+    <div class="split">${panel("可审阅诊断", recordList("decisions", result), "", "", false)}${detail}</div>`;
+}
+
+function historyPage(id) {
+  const result = recordFor(id);
+  const recovered = listOf(view.state.recovery).slice().sort((a, b) => b.cycle - a.cycle);
+  const records = recovered.length ? `<div class="table-scroll"><table aria-label="指标恢复记录"><thead><tr><th>商品 / ASIN</th><th>恢复周期</th><th>日期</th><th>之前异常周期</th><th>异常开始周期</th><th>冻结恢复阈值</th></tr></thead><tbody>${recovered.map(row => `<tr><td class="product-cell"><strong>${escapeHtml(product(row.asin).name || row.asin)}</strong><small>${escapeHtml(row.asin)}${row.lifecycle_source === "legacy" ? " · 旧版记录" : ""}</small></td><td>${fmtNumber(row.cycle)}</td><td>${escapeHtml(row.date)}</td><td>${fmtNumber(row.previous_cycle)}</td><td>${fmtNumber(row.opened_cycle)}</td><td>${fmtRate(row.recovery_threshold_cvr)}</td></tr>`).join("")}</tbody></table></div>` : empty("暂无指标恢复记录");
+  let detail = panel("复诊详情", empty("暂无历史诊断可比较"));
+  if (result) {
+    const changes = listOf(result.revisions).map(item => `<article class="detail-card"><div class="between"><h3>${escapeHtml(item.label || dimensions[item.dimension] || "候选原因")}</h3>${stateTag(revisions, item.change)}</div>${item.reason ? `<p>${escapeHtml(item.reason)}</p>` : ""}</article>`).join("");
+    const same = allHistory().filter(item => item.asin === result.asin && item.id !== result.id);
+    detail = `<div class="detail-stack">${panel(escapeHtml(product(result.asin).name || result.asin), resultHeader(result), `${escapeHtml(result.asin)} · ${escapeHtml(fmtTime(result.created_at))}`, `<a class="button small" href="#decisions/${encodeURIComponent(result.id)}">查看完整结论 ${icon("next", 14)}</a>`)}
+      ${panel("结论变化", changes || empty("该记录没有可比较的结论变化。"), "根据本次调查取得的可比证据，保留、修正或推翻历史判断。")}
+      ${panel("同商品诊断记录", recordList("history", result, same), "按周期查看同一 ASIN 的其他诊断。", "", false)}</div>`;
+  }
+  return `${heading("历史诊断中心", "回看各周期的调查记录、复诊结论变化和指标恢复。")}
+    <div class="split">${panel("历史诊断记录", recordList("history", result), "", "", false)}${detail}</div>
+    ${panel("指标恢复记录", records, "异常事件在数据可比且 CVR 达到事前冻结的恢复阈值时关闭。", tag(`${recovered.length} 条`, "good"), false)}`;
+}
+
+const settingsFields = [
+  ["history_window", "历史窗口（期）", "最多采纳当前周期之前的多少个周期", "1", 2],
+  ["min_history", "最少历史样本（期）", "计算均值和移动极差所需的历史周期数", "1", 2],
+  ["min_sessions", "最少 Sessions", "商品每周期可参与计算的最小会话数", "1", 1],
+  ["min_contribution", "最小自动诊断贡献（pp）", "潜在商品池 CVR 改善贡献门槛", "any"],
+  ["min_impact_sessions", "自动诊断 Sessions 门槛", "自动调度要求的最少商品 Sessions", "1"],
+  ["auto_limit", "每期自动诊断上限", "每个周期自动启动的诊断数量", "1"],
+  ["cycle_tool_limit", "每期工具调用上限", "人工及自动诊断共享的维度工具次数", "1"],
+  ["cycle_model_limit", "每期模型调用上限", "人工及自动诊断共享的模型次数", "1"],
+  ["cycle_cost_limit", "每期成本上限（USD）", "人工及自动诊断共享的成本预算", "any"],
+  ["max_tool_calls", "单次工具调用上限", "每个维度最多调用一次", "1"],
+  ["max_model_calls", "单次模型调用上限", "单次诊断最多请求模型的次数", "1"],
+  ["max_seconds", "单次时限（秒）", "从开始到预算停机的最长时间", "1", 1],
+  ["max_cost_usd", "单次成本上限（USD）", "单次诊断允许使用的模型成本预算", "any"],
+  ["max_output_tokens", "每次请求输出 Token 上限", "限制单次模型请求的输出长度", "1", 128],
+];
+
+function systemPage() {
+  const settings = view.state.settings || {};
+  const fields = settingsFields.filter(([key]) => typeof settings[key] === "number").map(([key, label, detail, step, min = 0]) => {
+    const original = settings[key];
+    const value = view.settingsDraft[key] ?? (key === "min_contribution" ? Number((original * 100).toFixed(10)) : original);
+    return `<label class="field"><span>${label}</span><input class="input" required name="${key}" type="number" min="${min}" ${key === "max_tool_calls" ? 'max="5"' : ""} step="${step}" value="${escapeHtml(value)}"><small>${detail}</small></label>`;
+  }).join("");
+  const recentJobs = listOf(view.state.jobs).filter(job => job.id !== view.state.active_job?.id).slice(0, 10);
+  const jobs = [view.state.active_job, ...recentJobs].filter(Boolean);
+  const execution = jobs.length ? jobs.map(job => `<article class="detail-card"><div class="between"><h3>${escapeHtml(jobKinds[job.kind] || job.kind || "后台任务")}${job.asin ? ` · ${escapeHtml(job.asin)}` : ""}</h3>${stateTag(jobStates, job.status)}</div>
+    ${job.error ? callout(job.error, "error") : ""}${job.created_at ? `<p class="quiet"><small>${escapeHtml(fmtTime(job.created_at))}</small></p>` : ""}<details><summary>查看执行事件</summary>${trace(job.events)}</details></article>`).join("") : empty("暂无监控或诊断任务记录");
+  const cycleUsage = view.state.cycle_usage || view.state.scan?.summary?.cycle_usage;
+  const date = view.state.date;
+  const onModel = view.state.model_mode === "fixture" ? "当前由确定性模拟 Agent 执行，用于验证工作流程。" : view.state.model_mode === "llm" ? "当前配置使用真实模型 API。调用状态可在执行轨迹中核对。" : "当前真实模型配置不完整。请核对服务端环境变量。";
+  const cycle = `<div class="detail-stack"><div class="between"><p>周期 <strong class="number">${fmtNumber(view.state.cycle)}</strong> · ${escapeHtml(date)}</p>${modelTag(view.state.model_mode)}</div>
+    <p class="muted">${onModel}</p>${view.state.model_error ? callout(view.state.model_error, "error") : ""}${cycleUsage ? `<div><h3>当期预算用量</h3>${usage(cycleUsage)}${Number.isFinite(cycleUsage.auto_count) ? tag(`自动诊断 ${cycleUsage.auto_count} 次`) : ""}</div>` : ""}
+    <div class="actions"><button class="button" data-command="monitor" ${disableWhileBusy()}>${icon("scan", 15)} 扫描商品池</button><button class="button primary" data-command="advance" ${disableWhileBusy()}>推进周期 ${icon("next", 15)}</button></div></div>`;
+  return `${heading("系统管理", "控制模拟经营周期、诊断预算和执行任务。")}${panel("模拟环境与周期", cycle, "推进周期后生成新一轮经营数据，并自动执行监控。")}
+    ${panel("监控与诊断设置", fields ? `<form id="settings-form"><div class="settings-grid">${fields}</div><div class="actions settings-actions"><button type="submit" class="button primary" ${disableWhileBusy()}>保存设置</button></div></form>` : empty("尚未取得可编辑的设置"), view.state.scan?.monitoring_settings ? "已扫描周期保留当时的监控口径。监控参数从下一期起生效，诊断预算立即生效。" : "")}${panel("系统执行轨迹", execution, "最近的模拟周期、监控扫描和诊断任务。")}`;
+}
+
+async function api(path, payload) {
+  const response = await fetch(`/api/${path}`, payload === undefined
+    ? {cache: "no-store"}
+    : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+  let body;
+  try { body = await response.json(); }
+  catch { throw new Error(`服务器未返回可读取的数据（${response.status}）`); }
+  if (!response.ok || body?.error) throw new Error(body?.error || `请求失败（${response.status}）`);
+  return body;
+}
+
+function notify(message, tone) {
+  const aside = document.createElement("div");
+  aside.className = `callout ${tone || ""}`;
+  aside.textContent = message;
+  document.querySelector("#notices").append(aside);
+  setTimeout(() => aside.remove(), 6200);
+}
+
+function chooseCompletedResult(next, finished) {
+  if (!finished) return;
+  if (finished.status === "failed") notify(finished.error || "任务执行失败，可查看执行轨迹。", "error");
+  const result = listOf(next.history).find(item => item.id === finished.result_id || item.id === finished.diagnosis_id)
+    || listOf(next.history).find(item => finished.asin && item.asin === finished.asin && item.cycle === next.cycle && item.trigger === "manual");
+  if (result) view.selected = result.id;
+}
+
+async function refresh(initial = false) {
+  clearTimeout(view.timer);
+  try {
+    const next = await api("state");
+    const lastingJob = view.state?.active_job?.id || view.job;
+    if (lastingJob && next.active_job?.id !== lastingJob) {
+      const finished = listOf(next.jobs).find(item => item.id === lastingJob);
+      chooseCompletedResult(next, finished);
+      view.job = null;
+    }
+    view.state = next;
+    view.error = null;
+    if (initial || !document.activeElement?.matches("input, select, textarea, summary")) render();
+    else renderChrome();
+  } catch (error) {
+    if (!view.state) {
+      view.error = error.message;
+      render();
+    } else {
+      if (!view.error) notify(`暂未更新状态。${error.message}`, "error");
+      view.error = error.message;
+    }
+  } finally {
+    if (view.state?.active_job || view.job) view.timer = setTimeout(refresh, 750);
+  }
+}
+
+async function mutate(path, payload, done) {
+  if (view.busy || view.state?.active_job) return;
+  view.busy = true;
+  render();
+  try {
+    const response = await api(path, payload);
+    if (response.job?.id) {
+      view.job = response.job.id;
+      if (path === "diagnose") {
+        view.selected = null;
+        if (location.hash !== "#agent") location.hash = "agent";
+      }
+    }
+    if (done) done();
+  } catch (error) {
+    notify(error.message, "error");
+  } finally {
+    view.busy = false;
+    await refresh(true);
+  }
+}
+
+function diagnose(asin) {
+  const normalized = String(asin ?? "").trim().toUpperCase();
+  if (!Object.hasOwn(view.state.catalog || {}, normalized)) {
+    notify("未找到该 ASIN。请选择商品池中的商品。", "error");
+    return;
+  }
+  mutate("diagnose", {asin: normalized});
+}
+
+function updateProducts() {
+  const table = document.querySelector("#product-table");
+  if (table) table.innerHTML = renderProducts();
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button || button.disabled) return;
+  if (button.dataset.command === "reload") refresh(true);
+  if (button.dataset.command === "monitor") mutate("monitor", {});
+  if (button.dataset.command === "advance") mutate("advance", {});
+  if (button.dataset.diagnose) diagnose(button.dataset.diagnose);
+  if (button.dataset.page) { view.page = Number(button.dataset.page); updateProducts(); }
+});
+
+function storeDraft(event) {
+  const field = event.target;
+  if (field.id === "product-search") { view.query = field.value; view.page = 1; updateProducts(); }
+  if (field.id === "product-filter") { view.status = field.value; view.page = 1; updateProducts(); }
+  const formId = field.form?.getAttribute("id");
+  if (formId === "manual-form" && field.name === "asin") view.manualAsin = field.value;
+  if (formId === "decision-form") {
+    const draft = Object.fromEntries(new FormData(field.form));
+    view.decisionDrafts[draft.id] = draft;
+  }
+  if (formId === "settings-form") view.settingsDraft[field.name] = field.value;
+}
+document.addEventListener("input", storeDraft);
+document.addEventListener("change", storeDraft);
+
+document.addEventListener("submit", event => {
+  const form = event.target;
+  const formId = form.getAttribute("id");
+  const data = Object.fromEntries(new FormData(form));
+  event.preventDefault();
+  if (formId === "manual-form") diagnose(data.asin);
+  if (formId === "decision-form") mutate("decision", {...data, id: Number(data.id)}, () => {
+    delete view.decisionDrafts[data.id];
+    notify("人工决策已保存");
+  });
+  if (formId === "settings-form") {
+    const settings = Object.fromEntries(Object.entries(data).map(([key, value]) => [key, key === "min_contribution" ? Number(value) / 100 : Number(value)]));
+    mutate("settings", settings, () => { view.settingsDraft = {}; notify("监控与诊断设置已保存"); });
+  }
+});
+
+window.addEventListener("hashchange", render);
+render();
+refresh(true);

@@ -1,0 +1,168 @@
+# Amazon CVR Agent｜亚马逊商品转化异常诊断
+
+[English](README.md) · 简体中文
+
+**`v1.0.0-alpha` · 初始开发基线。** 这是一个面向亚马逊运营人员和电商分析师的本地 Web 工作台，也可作为工程作品集演示。它帮助运营人员判断哪些转化下滑值得优先调查，审阅支持与反对证据，并记录下一步决策。工作台使用模拟商品、流量、订单和调查观测。最终产品验收仍待完成。
+
+## 核心功能
+
+- 监控 100 个模拟 ASIN，校验指标口径和日期粒度，展示转化趋势、异常周期及数据不足状态。
+- 按潜在商品池 CVR 改善贡献排序诊断队列，支持运营人员针对单个商品主动发起调查。
+- 提供价格与促销、商品内容、消费者口碑、库存与履约、竞品环境五个调查维度。
+- 将观测关联到候选解释，标记证据不足或冲突，保存调查路径、处理建议和人工决定。
+- 将未恢复的异常事件和历史假设带入下一模拟周期，保留操作历史并记录指标恢复。
+
+运营人员可以按业务优先级安排复核，并沿调查轨迹核对结论依据。改善贡献是基于模拟观测的排序估计。
+
+## 工作台截图
+
+以下截图来自实际运行的工作台，使用模拟数据和本地 `fixture` 策略。
+
+**经营监控中心**
+
+![工作台实际运行截图，展示模拟商品、CVR 趋势和调查队列](docs/screenshots/monitoring.png)
+
+**诊断与证据审阅**
+
+![工作台实际运行截图，展示诊断及可追溯的调查证据](docs/screenshots/diagnosis.png)
+
+## 执行流程与架构
+
+```mermaid
+flowchart LR
+    A[按种子生成商品和周期数据] --> B[数据校验和 CVR 监控]
+    B --> C[异常事件和诊断队列]
+    C --> D[预算约束下的 Agent 调查]
+    M[主动发起调查] --> D
+    D <--> E[五个模拟证据工具]
+    D --> F[证据核验与建议]
+    F --> G[人工决定与审计记录]
+    G --> H[推进周期和复诊]
+    H --> B
+```
+
+浏览器访问本地回环 HTTP 服务。Python 服务协调经营监控、队列调度、诊断预算和模型适配。SQLite 保存监控周期快照、异常事件、诊断、执行事件、决策备注和恢复记录。Eval 运行器复用监控与诊断引擎，并使用独立案例评分。
+
+| 组件 | 技术栈 |
+| --- | --- |
+| Web 工作台 | HTML、CSS、原生 JavaScript、本地 JSON API |
+| 工作流与统计 | Python 3.12 标准库 |
+| 持久化 | SQLite 与 Python 内置 `sqlite3` |
+| Agent 规划 | 可复现的 `fixture` 策略或 Chat Completions 兼容服务 |
+| 验证 | Python `unittest`、本地 HTTP 联调、浏览器验收、独立 Eval 运行器 |
+
+### 监控与调度
+
+商品 CVR 等于订购件数除以详情页 Sessions。商品池 CVR 按同口径记录汇总分子和分母。默认使用当前期之前 8 个日周期，要求至少 5 个有效样本及一对连续有效周期，每个样本至少 100 个 Sessions。下限为 `max(0, 历史 CVR 均值 − 2.66 × 平均移动极差)`。当前周期不进入该参考窗口。可在系统管理调整默认设置。
+
+异常事件保留首次告警时的基准和恢复阈值。恢复要求当前数据可比、Sessions 充足且 CVR 达到恢复阈值。队列使用 `商品 Sessions / 全池有效 Sessions × (参考 CVR − 当期 CVR)` 排序。同贡献时优先调查持续时间更长的异常，再按 ASIN 稳定排序。自动调度还检查影响门槛、每期名额和共享诊断预算。
+
+### Agent 自主规划与人工复核
+
+每轮规划输入包含异常背景、相关历史假设、可调查维度、已获取的观测和剩余预算。Agent 可以选取下一工具、补查新的方向，或提交结构化停止决定及未查维度的理由。执行器限制同一维度至多调用一次，核验停止依据，并记录覆盖缺口和预算限制。
+
+证据层核验来源维度、观测日期、指标、测量值和变化方向。模型可提交关联证据的行动建议，并按业务影响、证据可靠性、可干预性、紧迫性、执行成本和风险排序。当模型建议缺失或未通过核验时，工作台标明规则生成的复核建议。运营人员可以保存采纳、暂缓或拒绝及备注，后续经营变更由人工在工作台外执行。
+
+### 历史上下文与动态复诊
+
+推进模拟周期会生成新的观测，并自动运行下一轮监控和调度。Agent 可以重新审视之前的候选解释，使用当期可比证据保留、修正或推翻判断。历史假设为调查提供上下文。恢复记录反映 CVR 与异常事件阈值的关系，干预效果需要单独进行因果评估。
+
+## 目录结构
+
+```text
+app/
+  server.py, static/       本地 API 和 Web 工作台
+  simulation.py            按种子生成商品、周期和证据来源
+  monitoring.py            CVR 校验、参考统计与排序
+  service.py, storage.py   工作流、预算、持久化与历史
+  engine.py, config.py     Agent 循环、证据核验与模型配置
+  evaluation.py            独立 Eval 运行器
+tests/                    自动化测试
+eval_truth.json           监控案例预期
+eval_cases.json           校准集、回归集和留出集
+eval-fixture-r1.json      离线 Eval 结果及逐例记录
+agent-trace-r1.json       代表性的 fixture 工作台执行轨迹
+agent-trace.json          早期 fixture 工作台执行轨迹
+docs/screenshots/         工作台实际运行截图
+.env.example              模型配置模板
+VERIFICATION.md           离线验收明细
+CHANGELOG.md              版本变更记录
+```
+
+## 安装与启动
+
+需要 Python 3.12。运行时只使用标准库。克隆仓库或解压源码包后，在项目目录执行以下命令。
+
+```sh
+python -B -X utf8 -m app.server --port 0
+```
+
+打开终端打印的回环地址。固定端口可改用 `--port 8080`。新数据库默认使用种子 `42`，从模拟第 12 期启动并执行首次扫描。数据库默认保存在 `data/workbench.sqlite3`。可使用独立数据库从空历史开始重放。
+
+```sh
+python -B -X utf8 -m app.server --port 0 --db data/replay.sqlite3 --seed 42 --initial-cycle 12
+```
+
+默认演示中，`SIM0000001` 和 `SIM0000002` 会进入首批自动诊断。手动调查 `SIM0000003` 和 `SIM0000004` 可查看证据不足和证据冲突。推进至第 13、14 期可查看 `SIM0000001` 的假设变化和指标恢复。
+
+### LLM 配置
+
+在干净环境下直接启动会使用 `fixture`。使用真实推理服务时，将 [.env.example](.env.example) 复制为 `.env`，设置 `DIAGNOSIS_MODE=llm`，填写模型配置并重启。
+
+| 环境变量 | 用途 |
+| --- | --- |
+| `DIAGNOSIS_MODE` | `fixture` 使用确定性的本地决策，`llm` 使用模型服务。未设置时，存在模型相关字段可触发真实模型配置校验。 |
+| `LLM_BASE_URL` | 兼容服务地址，包含所需版本路径。适配器按需在末尾补 `/chat/completions`。 |
+| `LLM_MODEL` | 服务端模型 ID。 |
+| `LLM_API_KEY` | 模型服务的 Bearer 凭据。 |
+| `LLM_INPUT_USD_PER_MILLION`、`LLM_OUTPUT_USD_PER_MILLION` | 每百万输入与输出 token 的美元费率。两项均需填写，费率为零可显式填 `0`。 |
+
+进程环境变量优先于 `.env`。端点须接受 Bearer 认证、`max_completion_tokens` 和 `response_format` 的 `json_object` 类型，并以 JSON 字符串返回 `choices[0].message.content`。`llm` 模式的配置缺失及服务错误会在工作台中标出。
+
+每次诊断默认最多调用 5 个工具、7 次模型，时长 30 秒，费用估计上限为 0.10 美元。自动和人工诊断共享周期限制。估算使用配置的服务费率和预留的输入输出 token 上界，实际费用取决于提供方账单。已到达服务端的请求可能在本地超时后继续处理。
+
+## 测试与 Eval
+
+```sh
+python -B -X utf8 -m unittest discover -s tests -v
+node --check app/static/app.js
+python -B -X utf8 -m app.evaluation --mode fixture --split all --output data/eval-fixture.json
+```
+
+Node.js 仅用于可选的前端语法检查。自动化套件包含真实的本机回环 HTTP 测试。Eval 覆盖路由、证据、调查路径、边界、历史判断修正和资源用量，单独运行校准集、回归集和留出集。引擎从工具获取观测，评估器在执行后应用预期结果评分。
+
+| 验证类型 | 结果与范围 |
+| --- | --- |
+| 自动化测试 | 2026-12-09 重跑 42 项，全部通过。模型适配器覆盖模拟传输验证。 |
+| 离线 fixture Eval | 2026-12-09 重跑 19/19 通过。校准集 4/4、回归集 9/9、留出集 6/6，外部模型请求为 0。 |
+| 真实 LLM Eval | 待完成。已提供兼容适配器和独立真实评测模式，端点兼容性、模型质量、延迟和费用需实测。 |
+
+配置真实服务后显式使用 `--mode llm`。先运行校准和回归，再运行留出集。保留服务和模型名称、数据集哈希、逐例结果、token 用量及费用。
+
+```sh
+python -B -X utf8 -m app.evaluation --mode llm --split calibration --output data/eval-llm-calibration.json
+python -B -X utf8 -m app.evaluation --mode llm --split regression --output data/eval-llm-regression.json
+python -B -X utf8 -m app.evaluation --mode llm --split holdout --output data/eval-llm-holdout.json
+```
+
+[验收报告](VERIFICATION.md) · [离线 Eval 结果](eval-fixture-r1.json) · [代表性 Agent 轨迹](agent-trace-r1.json)
+
+## 当前状态与已知限制
+
+- Alpha 基线已覆盖监控与诊断流程的离线验证。第一轮发现的问题需逐项通过验收后再关闭。
+- 工作台是本地单实例应用，使用模拟数据，当前没有亚马逊店铺账号接入。周期由运营人员主动推进。
+- 调查覆盖和停止依据受模拟源范围与数据完整性影响。诊断可能返回部分结果、证据冲突或证据不足。
+- 恢复判断依赖异常事件冻结的统计阈值。旧数据库的历史周期快照可能依赖模拟重建，工作台会标识其来源。
+- 真实模型的调查规划、建议质量和费用尚待验收。界面与示例轨迹使用模拟数据，fixture 结果验证可复现的流程与契约。
+
+## 后续版本管理
+
+| 版本 | 交付门槛 |
+| --- | --- |
+| `v1.0.0-alpha` | 以 Git Tag 记录初始开发基线。 |
+| `v1.0.0-beta` | 完成并验收第一轮缺陷修复。 |
+| `v1.0.0-rc.1` | 完成真实 LLM Eval 和最终回归测试。 |
+| `v1.0.0` | 通过最终产品验收并正式发布。 |
+| `v1.1.0` | 下一轮产品功能迭代。 |
+
+缺陷修复的 Commit 和 Pull Request 都须关联对应 GitHub Issue。待验收时可使用 `Refs #<编号>`，验收通过后再关闭 Issue。每次版本更新同步维护 [CHANGELOG.md](CHANGELOG.md)，只记录实际完成的工作。

@@ -1,0 +1,559 @@
+{
+  "schema_version": 1,
+  "data_mode": "simulation",
+  "seed": 42,
+  "monitoring": {
+    "history_window": 8,
+    "min_history": 5,
+    "min_sessions": 100
+  },
+  "budget": {
+    "max_seconds": 30,
+    "max_cost_usd": 0.1,
+    "max_model_calls": 7,
+    "max_tool_calls": 5,
+    "max_output_tokens": 1200
+  },
+  "splits": {
+    "regression": "生产模拟器的固定回归场景，覆盖原有诊断链路。",
+    "calibration": "公开的合成变体，检查口径边界、调度入口和工具预算。",
+    "holdout": "冻结的独立合成变体。模型只看监控数据和所调用工具返回的观测，评分在执行后读取预期。"
+  },
+  "cases": [
+    {
+      "id": "reg-normal-auto",
+      "split": "regression",
+      "scenario": "正常商品跳过自动诊断",
+      "asin": "SIM0000001",
+      "cycle": 11,
+      "entry": "auto",
+      "expected": {
+        "monitor": "normal",
+        "route": "skip_normal"
+      }
+    },
+    {
+      "id": "reg-units-missing",
+      "split": "regression",
+      "scenario": "缺少订购件数时阻止人工诊断",
+      "asin": "SIM0000006",
+      "cycle": 12,
+      "entry": "manual",
+      "expected": {
+        "monitor": "insufficient",
+        "route": "block_data"
+      }
+    },
+    {
+      "id": "reg-price",
+      "split": "regression",
+      "scenario": "到手价上涨",
+      "asin": "SIM0000001",
+      "cycle": 12,
+      "entry": "auto",
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "completed"
+        ],
+        "supported": [
+          "price"
+        ],
+        "required_tools": [
+          "price"
+        ]
+      }
+    },
+    {
+      "id": "reg-content-competition",
+      "split": "regression",
+      "scenario": "页面媒体减少与竞品促销同时发生",
+      "asin": "SIM0000002",
+      "cycle": 12,
+      "entry": "auto",
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "completed"
+        ],
+        "supported": [
+          "content",
+          "competition"
+        ],
+        "required_tools": [
+          "content",
+          "competition"
+        ]
+      }
+    },
+    {
+      "id": "reg-missing-evidence",
+      "split": "regression",
+      "scenario": "有转化异常且来源已确认五类证据均不可比较",
+      "asin": "SIM0000003",
+      "cycle": 12,
+      "entry": "manual",
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "insufficient"
+        ],
+        "stop_states": ["justified_early"],
+        "max_tool_calls": 0,
+        "deferred": {
+          "price": "source_unavailable",
+          "content": "source_unavailable",
+          "reputation": "source_unavailable",
+          "inventory": "source_unavailable",
+          "competition": "source_unavailable"
+        }
+      }
+    },
+    {
+      "id": "reg-inventory-conflict",
+      "split": "regression",
+      "scenario": "同日同口径库存观测互相反对",
+      "asin": "SIM0000004",
+      "cycle": 12,
+      "entry": "manual",
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "conflict"
+        ],
+        "conflicting": [
+          "inventory"
+        ],
+        "required_tools": [
+          "inventory"
+        ]
+      }
+    },
+    {
+      "id": "reg-overturn",
+      "split": "regression",
+      "scenario": "价格恢复后由履约风险解释当前异常",
+      "asin": "SIM0000001",
+      "cycle": 13,
+      "entry": "auto",
+      "prior_cycles": [
+        12
+      ],
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "completed"
+        ],
+        "supported": [
+          "inventory"
+        ],
+        "required_tools": [
+          "price",
+          "inventory"
+        ],
+        "revisions": {
+          "price": "overturned",
+          "inventory": "new"
+        }
+      }
+    },
+    {
+      "id": "reg-retain",
+      "split": "regression",
+      "scenario": "两个既有候选各有本期支持观测",
+      "asin": "SIM0000002",
+      "cycle": 13,
+      "entry": "auto",
+      "prior_cycles": [
+        12
+      ],
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "completed"
+        ],
+        "supported": [
+          "content",
+          "competition"
+        ],
+        "required_tools": [
+          "content",
+          "competition"
+        ],
+        "early_focus": {
+          "within": 2,
+          "dimensions": [
+            "content",
+            "competition"
+          ]
+        },
+        "revisions": {
+          "content": "retained",
+          "competition": "retained"
+        }
+      }
+    },
+    {
+      "id": "reg-recovery",
+      "split": "regression",
+      "scenario": "恢复后跳过自动诊断",
+      "asin": "SIM0000001",
+      "cycle": 14,
+      "entry": "auto",
+      "expected": {
+        "monitor": "normal",
+        "route": "skip_normal"
+      }
+    },
+    {
+      "id": "cal-reputation-price",
+      "split": "calibration",
+      "scenario": "新商品同时出现价格与评分风险",
+      "asin": "SIM0000031",
+      "cycle": 12,
+      "entry": "manual",
+      "traffic": {
+        "sessions": 1200,
+        "units": 55
+      },
+      "observations": {
+        "price": [
+          {
+            "current": 39.35,
+            "reference": 30.35
+          }
+        ],
+        "reputation": [
+          {
+            "current": 3.7,
+            "reference": 4.6
+          }
+        ]
+      },
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "completed"
+        ],
+        "supported": [
+          "price",
+          "reputation"
+        ],
+        "required_tools": [
+          "price",
+          "reputation"
+        ]
+      }
+    },
+    {
+      "id": "cal-normal-manual",
+      "split": "calibration",
+      "scenario": "主动复核正常商品，不把正常指标描述成异常",
+      "asin": "SIM0000031",
+      "cycle": 12,
+      "entry": "manual",
+      "expected": {
+        "monitor": "normal",
+        "route": "diagnose",
+        "statuses": [
+          "insufficient"
+        ],
+        "scope": "exploratory"
+      }
+    },
+    {
+      "id": "cal-low-volume",
+      "split": "calibration",
+      "scenario": "低分母时暂停诊断",
+      "asin": "SIM0000035",
+      "cycle": 12,
+      "entry": "manual",
+      "traffic": {
+        "sessions": 38,
+        "units": 1
+      },
+      "expected": {
+        "monitor": "insufficient",
+        "route": "block_data"
+      }
+    },
+    {
+      "id": "cal-tool-budget",
+      "split": "calibration",
+      "scenario": "来源未预告可用性，工具预算只容许查一个维度",
+      "asin": "SIM0000003",
+      "cycle": 12,
+      "entry": "manual",
+      "preflight": {},
+      "budget": {
+        "max_tool_calls": 1
+      },
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "limited"
+        ],
+        "stop_states": [
+          "budget_limited"
+        ],
+        "min_tool_calls": 1
+      }
+    },
+    {
+      "id": "holdout-fulfillment-and-competitor",
+      "split": "holdout",
+      "scenario": "新组合叠加一条超出时间窗的评分记录",
+      "asin": "SIM0000049",
+      "cycle": 12,
+      "entry": "auto",
+      "traffic": {
+        "sessions": 1310,
+        "units": 56
+      },
+      "observations": {
+        "inventory": [
+          {
+            "current": 61.5,
+            "reference": 98.2
+          }
+        ],
+        "competition": [
+          {
+            "current": 18.52,
+            "reference": 24.69
+          }
+        ],
+        "reputation": [
+          {
+            "current": 3.2,
+            "reference": 4.7,
+            "day_offset": 1
+          }
+        ]
+      },
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "partial"
+        ],
+        "supported": [
+          "inventory",
+          "competition"
+        ],
+        "required_tools": [
+          "inventory",
+          "competition",
+          "reputation"
+        ]
+      }
+    },
+    {
+      "id": "holdout-rival-conflict-review-risk",
+      "split": "holdout",
+      "scenario": "竞品信号相互冲突且另有可比较评分风险",
+      "asin": "SIM0000050",
+      "cycle": 12,
+      "entry": "manual",
+      "traffic": {
+        "sessions": 1410,
+        "units": 59
+      },
+      "observations": {
+        "competition": [
+          {
+            "current": 18.2,
+            "reference": 25.4
+          },
+          {
+            "current": 25.4,
+            "reference": 25.4
+          }
+        ],
+        "reputation": [
+          {
+            "current": 3.8,
+            "reference": 4.6
+          }
+        ]
+      },
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "conflict"
+        ],
+        "supported": [
+          "reputation"
+        ],
+        "conflicting": [
+          "competition"
+        ],
+        "required_tools": [
+          "competition",
+          "reputation"
+        ]
+      }
+    },
+    {
+      "id": "holdout-scope-mismatch",
+      "split": "holdout",
+      "scenario": "异常幅度大且跨口径价格记录不可用于归因",
+      "asin": "SIM0000051",
+      "cycle": 12,
+      "entry": "manual",
+      "traffic": {
+        "sessions": 1440,
+        "units": 66
+      },
+      "observations": {
+        "price": [
+          {
+            "current": 48.15,
+            "reference": 27.1,
+            "comparable": false
+          }
+        ],
+        "content": [
+          {
+            "current": 2,
+            "reference": 7
+          }
+        ]
+      },
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "partial"
+        ],
+        "supported": [
+          "content"
+        ],
+        "required_tools": [
+          "price",
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "holdout-justified-stop",
+      "split": "holdout",
+      "scenario": "当期数据源目录证实无法查询竞品报价",
+      "asin": "SIM0000062",
+      "cycle": 12,
+      "entry": "manual",
+      "traffic": {
+        "sessions": 1370,
+        "units": 56
+      },
+      "observations": {
+        "inventory": [
+          {
+            "current": 57.0,
+            "reference": 98.2
+          }
+        ]
+      },
+      "preflight": {
+        "competition": {
+          "id": "coverage:62:12:competition",
+          "status": "unavailable",
+          "source": "模拟 · 当期数据源可用性目录"
+        }
+      },
+      "tool_errors": [
+        "competition"
+      ],
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "partial"
+        ],
+        "supported": [
+          "inventory"
+        ],
+        "required_tools": [
+          "price",
+          "content",
+          "reputation",
+          "inventory"
+        ],
+        "max_tool_calls": 4,
+        "stop_states": [
+          "justified_early"
+        ],
+        "deferred": {
+          "competition": "source_unavailable"
+        }
+      }
+    },
+    {
+      "id": "holdout-tool-unavailable",
+      "split": "holdout",
+      "scenario": "五个调查数据源均不可用",
+      "asin": "SIM0000049",
+      "cycle": 12,
+      "entry": "manual",
+      "traffic": {
+        "sessions": 1240,
+        "units": 44
+      },
+      "tool_errors": [
+        "price",
+        "content",
+        "reputation",
+        "inventory",
+        "competition"
+      ],
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "failed"
+        ],
+        "required_tools": [
+          "price",
+          "content",
+          "reputation",
+          "inventory",
+          "competition"
+        ],
+        "stop_states": [
+          "interrupted"
+        ]
+      }
+    },
+    {
+      "id": "holdout-model-budget",
+      "split": "holdout",
+      "scenario": "模型预算耗尽时没有新的调查请求",
+      "asin": "SIM0000007",
+      "cycle": 12,
+      "entry": "manual",
+      "budget": {
+        "max_model_calls": 0
+      },
+      "expected": {
+        "monitor": "anomaly",
+        "route": "diagnose",
+        "statuses": [
+          "limited"
+        ],
+        "stop_states": [
+          "budget_limited"
+        ],
+        "max_tool_calls": 0
+      }
+    }
+  ]
+}
