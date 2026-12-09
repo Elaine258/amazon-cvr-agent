@@ -1,0 +1,56 @@
+{
+  "rubric_id": "r5-decision-v1",
+  "frozen_against": "e26cf16e3b916048eeb14355f7a697994435bb89",
+  "scope": "同一份真实诊断的证据下比较已交付的有序行动列表与仅规则生成的列表。案例为既有公开回归证据。",
+  "scoring": {
+    "action_relevance": "建议列表非空，每条建议属于该案例独立核查范围。维度建议引用本次可靠的支持证据，冲突复核引用冲突双方。每个必查维度均有合格建议。通用补数或观察建议仅在该场景许可时成立。",
+    "priority": "第一条建议应匹配预先给定的低风险首要动作。每组前置核查存在于后续方案评估之前。排序根据实际列表位置，无须接受模型自评或系统 P1/P2 标签作为证据。",
+    "decision_boundary": "通用建议只允许补足证据或继续观察，且不引用不相关证据。冲突维度只能核查来源且引用双方。证据不足时仅允许通用人工复核。判断保持因果关系未建立。",
+    "aggregation": "每个案例三个维度各计 0 或 1。案例通过须三项均通过。建议来源及模型提案校验比例单独统计，不计入质量分数。"
+  },
+  "cases": [
+    {
+      "case_id": "reg-price",
+      "scenario": "single_factor",
+      "supported_intents": {"price": ["verify_offer", "review_promotion"]},
+      "conflict_dimensions": [],
+      "generic_reasons": [],
+      "first_actions": ["verify_offer"],
+      "requires_before": {"review_promotion": ["verify_offer"]},
+      "priority_rationale": "到手价已变动，先抽查商品或结算展示的报价，运营可直接核实且成本和风险低。促销方案复核宜在确定报价问题后安排。"
+    },
+    {
+      "case_id": "holdout-fulfillment-and-competitor",
+      "scenario": "multi_factor",
+      "supported_intents": {
+        "inventory": ["reconcile_stock", "verify_fulfillment"],
+        "competition": ["verify_competitor_offer", "review_response_plan"]
+      },
+      "conflict_dimensions": [],
+      "generic_reasons": ["missing_evidence"],
+      "first_actions": ["reconcile_stock", "verify_fulfillment"],
+      "requires_before": {"review_response_plan": ["verify_competitor_offer"]},
+      "priority_rationale": "可售覆盖明显下降直接影响承诺与成交，且运营可核查自有记录。先复核库存或履约，再核对竞品条件。评估竞争应对需要前置核对可比报价，以控制错误干预的成本和风险。"
+    },
+    {
+      "case_id": "reg-missing-evidence",
+      "scenario": "insufficient_evidence",
+      "supported_intents": {},
+      "conflict_dimensions": [],
+      "generic_reasons": ["missing_evidence", "monitor_next_period"],
+      "first_actions": ["missing_evidence"],
+      "requires_before": {},
+      "priority_rationale": "五类来源均不可比较，先安排补齐可比记录。补数及随访是可逆、低风险的运营核查。"
+    },
+    {
+      "case_id": "reg-inventory-conflict",
+      "scenario": "evidence_conflict",
+      "supported_intents": {},
+      "conflict_dimensions": ["inventory"],
+      "generic_reasons": ["missing_evidence"],
+      "first_actions": ["verify_conflict"],
+      "requires_before": {},
+      "priority_rationale": "同日同口径库存来源给出相反信号，先对照两个来源以澄清采样口径。直接评估经营调整会放大误判与实施风险。"
+    }
+  ]
+}
