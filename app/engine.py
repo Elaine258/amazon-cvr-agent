@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import queue
+import re
 import threading
 import time
 from collections import Counter
@@ -97,6 +98,11 @@ anomaly.status 为 normal 时按经营复核处理，避免称为转化异常。
 class ModelError(Exception):
     """An error carrying a message safe to store in a trace."""
 
+    def __init__(self, message, *, kind="response", http_status=None):
+        super().__init__(message)
+        self.kind = kind
+        self.http_status = http_status
+
 
 class DeadlineExceeded(Exception):
     pass
@@ -127,6 +133,9 @@ class ModelReply:
     decision: dict
     input_tokens: int | None = None
     output_tokens: int | None = None
+    model: str | None = None
+    finish_reason: str | None = None
+    total_tokens: int | None = None
 
 
 def nonnegative_decimal(value) -> Decimal:
@@ -142,7 +151,8 @@ class CompatibleModel:
     mode = "llm"
 
     def __init__(self, model: str, api_key: str, base_url: str, *,
-                 input_usd_per_million: float, output_usd_per_million: float):
+                 input_usd_per_million: float, output_usd_per_million: float,
+                 enable_thinking: bool | None = None):
         base_url = base_url.rstrip("/")
         url = urlsplit(base_url)
         if (url.scheme not in {"http", "https"} or not url.hostname or
@@ -150,7 +160,10 @@ class CompatibleModel:
             raise ValueError("LLM Base URL 必须是无凭证、参数和片段的 HTTP(S) 地址。")
         if not model.strip() or not api_key.strip():
             raise ValueError("LLM 模式需要模型名称和 API Key。")
+        if enable_thinking is not None and type(enable_thinking) is not bool:
+            raise ValueError("enable_thinking 必须为布尔值。")
         self.name = model.strip()
+        self.enable_thinking = enable_thinking
         self._api_key = api_key.strip()
         self._url = base_url if base_url.endswith("/chat/completions") else base_url + "/chat/completions"
         self._input_rate = nonnegative_decimal(input_usd_per_million)
@@ -164,19 +177,27 @@ class CompatibleModel:
         ]
 
     def quote(self, state: dict, max_output_tokens: int) -> Quote:
+        return self.quote_messages(self.messages(state), max_output_tokens)
+
+    def quote_messages(self, messages: list[dict], max_output_tokens: int) -> Quote:
         # UTF-8 byte count bounds byte-level tokenization. Include room for chat framing.
         input_bound = 128 + sum(24 + len(message["content"].encode("utf-8"))
-                                for message in self.messages(state))
+                                for message in messages)
         return Quote(input_bound, max_output_tokens, self._input_rate, self._output_rate)
 
     def complete(self, state: dict, max_output_tokens: int, timeout: float) -> ModelReply:
+        return self.complete_messages(self.messages(state), max_output_tokens, timeout)
+
+    def complete_messages(self, messages: list[dict], max_output_tokens: int, timeout: float) -> ModelReply:
         payload = {
             "model": self.name,
-            "messages": self.messages(state),
+            "messages": messages,
             "max_completion_tokens": max_output_tokens,
             "response_format": {"type": "json_object"},
             "stream": False,
         }
+        if self.enable_thinking is not None:
+            payload["enable_thinking"] = self.enable_thinking
         request = Request(self._url, json.dumps(payload).encode("utf-8"), method="POST", headers={
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
@@ -187,21 +208,33 @@ class CompatibleModel:
                 data = response.read(1_048_577)
         except HTTPError as error:
             error.close()
-            raise ModelError(f"模型接口返回 HTTP {error.code}。") from None
+            raise ModelError(f"模型接口返回 HTTP {error.code}。", kind="http", http_status=error.code) from None
         except (URLError, OSError, ValueError):
-            raise ModelError("模型接口连接失败或请求超时。") from None
+            raise ModelError("模型接口连接失败或请求超时。", kind="transport") from None
         if len(data) > 1_048_576:
-            raise ModelError("模型响应超过大小限制。")
+            raise ModelError("模型响应超过大小限制。", http_status=200)
         try:
             completion = json.loads(data)
-            content = completion["choices"][0]["message"]["content"]
+            choice = completion["choices"][0]
+            content = choice["message"]["content"]
             decision = json.loads(content)
             usage = completion.get("usage") or {}
             if not isinstance(decision, dict) or not isinstance(usage, dict):
                 raise TypeError
         except (KeyError, ValueError, TypeError, IndexError):
-            raise ModelError("模型接口没有返回有效的 JSON 决策。") from None
-        return ModelReply(decision, usage.get("prompt_tokens"), usage.get("completion_tokens"))
+            raise ModelError("模型接口没有返回有效的 JSON 决策。", http_status=200) from None
+        if self._api_key in json.dumps(completion, ensure_ascii=False) or self._api_key in json.dumps(decision, ensure_ascii=False):
+            raise ModelError("模型响应包含凭据信息，已拒绝该响应。", http_status=200)
+        return ModelReply(decision, usage.get("prompt_tokens"), usage.get("completion_tokens"),
+                          model=self._reply_identifier(completion.get("model")),
+                          finish_reason=self._reply_identifier(choice.get("finish_reason")),
+                          total_tokens=usage.get("total_tokens"))
+
+    @staticmethod
+    def _reply_identifier(value):
+        if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", value):
+            return value
+        return None
 
 
 def observed_items(evidence, dimension, signals, *, comparable=True):
@@ -688,6 +721,11 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
 
         reported = isinstance(reply, ModelReply) and all(type(value) is int and value >= 0
                                                           for value in (reply.input_tokens, reply.output_tokens))
+        if isinstance(reply, ModelReply) and model.mode == "llm":
+            total = reply.total_tokens if type(reply.total_tokens) is int and reply.total_tokens >= 0 else None
+            emit("model_response", "收到模型 JSON 响应。", call=calls, model=reply.model,
+                 finish_reason=reply.finish_reason, input_tokens=reply.input_tokens if reported else None,
+                 output_tokens=reply.output_tokens if reported else None, total_tokens=total)
         if reported:
             input_tokens += reply.input_tokens
             output_tokens += reply.output_tokens

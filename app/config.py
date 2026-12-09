@@ -80,13 +80,17 @@ def load_model():
     missing = [key for key in (*fields, *price_fields) if not os.getenv(key, "").strip()]
     if missing:
         return None, "配置缺失：" + "、".join(missing)
+    thinking = os.getenv("LLM_ENABLE_THINKING", "").strip().lower()
+    if thinking not in {"", "true", "false"}:
+        return None, "LLM_ENABLE_THINKING 须为 true、false 或留空。"
     try:
         input_price, output_price = (float(os.environ[key]) for key in price_fields)
         if not all(math.isfinite(price) and price >= 0 for price in (input_price, output_price)):
             raise ValueError
         model = CompatibleModel(*(os.environ[key].strip() for key in fields),
                                 input_usd_per_million=input_price,
-                                output_usd_per_million=output_price)
+                                output_usd_per_million=output_price,
+                                enable_thinking=thinking == "true" if thinking else None)
     except ValueError:
         return None, "模型端点或 USD 费率配置无效。请检查 .env。"
     return model, None

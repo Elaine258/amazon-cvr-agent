@@ -274,7 +274,9 @@ def collect_usage(result):
         meter = "partial_or_missing_provider_usage"
     else:
         meter = "provider_reported"
-    return {**usage, "meter": meter, "external_model_requests": usage["model_calls"] if result["model_mode"] == "llm" else 0}
+    return {**usage, "meter": meter,
+            "total_tokens": usage.get("total_tokens", usage["input_tokens"] + usage["output_tokens"]),
+            "external_model_requests": usage["model_calls"] if result["model_mode"] == "llm" else 0}
 
 
 def evaluate_case(case, dataset, model):
@@ -315,7 +317,9 @@ def aggregate(cases):
     diagnosed = [case for case in cases if case["diagnosis"]]
     statuses = Counter(case["diagnosis"]["status"] for case in diagnosed)
     stop_states = Counter(case["diagnosis"]["stop_validation"]["state"] for case in diagnosed)
-    action_sources = Counter(action["source"] for case in diagnosed for action in case["diagnosis"]["actions"])
+    action_sources = Counter(llm=0, fallback=0)
+    action_sources.update(action["source"] for case in diagnosed for action in case["diagnosis"]["actions"])
+    action_count = sum(action_sources.values())
     usage = [run for case in cases for run in [case["usage"]["primary"], *case["usage"]["history"]] if run is not None]
     passed = sum(case["passed"] for case in cases)
     checks = {}
@@ -327,6 +331,12 @@ def aggregate(cases):
         "disposition_counts": dict(Counter(case["route"] for case in cases)),
         "primary_diagnoses": len(diagnosed), "primary_status_counts": dict(statuses),
         "primary_stop_state_counts": dict(stop_states), "primary_action_source_counts": dict(action_sources),
+        "primary_action_source_rates": {source: count / action_count if action_count else None
+                                        for source, count in action_sources.items()},
+        "failed_cases": [{"id": case["id"], "diagnosis_status": (case["diagnosis"] or {}).get("status"),
+                          "stop_reason": (case["diagnosis"] or {}).get("stop_reason"),
+                          "checks": {name: score for name, score in case["checks"].items() if score["passed"] is False}}
+                         for case in cases if not case["passed"]],
         "completed_rate": statuses["completed"] / len(diagnosed) if diagnosed else None,
         "expected_diagnosis_disposition_rate": sum(case["checks"]["boundary"]["passed"] for case in diagnosed) / len(diagnosed) if diagnosed else None,
         "elapsed_seconds": round(sum(case["elapsed_seconds"] for case in cases), 6),
@@ -334,7 +344,8 @@ def aggregate(cases):
             "engine_runs": len(usage), "history_runs": len(usage) - len(diagnosed),
             "tool_calls": sum(run["tool_calls"] for run in usage), "model_calls": sum(run["model_calls"] for run in usage),
             "external_model_requests": sum(run["external_model_requests"] for run in usage),
-            "reported_token_subtotal": {key: sum(run[key] for run in usage) for key in ("input_tokens", "output_tokens")},
+            "reported_token_subtotal": {key: sum(run[key] for run in usage)
+                                        for key in ("input_tokens", "output_tokens", "total_tokens")},
             "meter_counts": dict(Counter(run["meter"] for run in usage)),
             "accounted_cost_usd": round(sum(run["cost_usd"] for run in usage), 9),
             "engine_elapsed_seconds": round(sum(run["elapsed_seconds"] for run in usage), 6),
@@ -360,7 +371,7 @@ def run_suite(model, split, case_file=CASE_FILE):
             "Token 汇总仅包含服务返回的计量，有缺失时只是已知部分。记账费用按引擎记录，可能包含失败或缺少计量的请求预留。",
             "正常完成率以实际启动主诊断数为分母。证据不足、冲突和资源受限可能符合案例预期，单独计算边界通过率。",
             "工具路径以事件轨迹为准。时间评分允许 0.05 秒结果整理开销。用量统计包含实际补跑的历史诊断和可能失败的外部模型请求尝试。",
-            "建议来源单独统计，规则生成的核查建议不计为模型建议。",
+            "建议来源占比以主诊断最终保留的所有建议为分母，规则生成的核查建议不计为模型建议。各案例的 actions 按 rank 列出。",
         ],
         "summary": aggregate(results),
         "splits": {name: aggregate([case for case in results if case["split"] == name])

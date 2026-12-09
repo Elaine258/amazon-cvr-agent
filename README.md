@@ -115,6 +115,7 @@ In a clean environment, startup uses `fixture`. For live inference, copy [.env.e
 | `LLM_BASE_URL` | Service base URL including any version prefix. The adapter appends `/chat/completions` when needed. |
 | `LLM_MODEL` | Provider model ID. |
 | `LLM_API_KEY` | Bearer credential for your provider. |
+| `LLM_ENABLE_THINKING` | Pass `true` or `false` to the endpoint. The `qwen4-max` calibration used `false`. Leave it blank to omit the parameter. |
 | `LLM_INPUT_USD_PER_MILLION`, `LLM_OUTPUT_USD_PER_MILLION` | Provider rates in USD per million tokens. Fill in both rates, including explicit `0` where applicable. |
 
 Environment variables override `.env`. The endpoint must accept Bearer authentication, `max_completion_tokens`, and `response_format` with `type: json_object`. It must return a JSON string in `choices[0].message.content`. The workbench surfaces missing configuration or service errors in `llm` mode.
@@ -135,12 +136,13 @@ Node.js is needed only for the optional JavaScript syntax check. The unit suite 
 | --- | --- |
 | Automated suite | 42 tests passed on December 9, 2026. The model adapter is tested with mocked transport. |
 | Offline fixture Eval | The December 9, 2026 run passed 19/19 cases. Calibration 4/4, regression 9/9, holdout 6/6. External model requests were zero. |
-| Live LLM Eval | Pending. The adapter and explicit live Eval mode are implemented. Provider compatibility, model quality, latency, and charges require a live run. |
+| Live LLM calibration | On December 9, 2026, the Alibaba Cloud Beijing endpoint passed the single-request probe and `qwen4-max` passed 4/4 calibration cases with 15 provider requests. Live regression and holdout evaluation are pending. |
 
 After configuring an endpoint, select `--mode llm` explicitly. Run the calibration and regression splits before the holdout split. Record the provider/model, dataset hash, per-case results, token usage and cost in the final report.
 
 ```sh
-python -B -X utf8 -m app.evaluation --mode llm --split calibration --output data/eval-llm-calibration.json
+python test_qwen_max.py
+python -B -X utf8 -m app.evaluation --mode llm --split calibration --output data/eval-qwen4-max-calibration.json
 python -B -X utf8 -m app.evaluation --mode llm --split regression --output data/eval-llm-regression.json
 python -B -X utf8 -m app.evaluation --mode llm --split holdout --output data/eval-llm-holdout.json
 ```

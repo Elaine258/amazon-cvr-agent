@@ -115,6 +115,7 @@ python -B -X utf8 -m app.server --port 0 --db data/replay.sqlite3 --seed 42 --in
 | `LLM_BASE_URL` | 兼容服务地址，包含所需版本路径。适配器按需在末尾补 `/chat/completions`。 |
 | `LLM_MODEL` | 服务端模型 ID。 |
 | `LLM_API_KEY` | 模型服务的 Bearer 凭据。 |
+| `LLM_ENABLE_THINKING` | 填 `true` 或 `false` 时发送给模型服务。`qwen4-max` 校准使用 `false`，留空时省略此参数。 |
 | `LLM_INPUT_USD_PER_MILLION`、`LLM_OUTPUT_USD_PER_MILLION` | 每百万输入与输出 token 的美元费率。两项均需填写，费率为零可显式填 `0`。 |
 
 进程环境变量优先于 `.env`。端点须接受 Bearer 认证、`max_completion_tokens` 和 `response_format` 的 `json_object` 类型，并以 JSON 字符串返回 `choices[0].message.content`。`llm` 模式的配置缺失及服务错误会在工作台中标出。
@@ -135,12 +136,13 @@ Node.js 仅用于可选的前端语法检查。自动化套件包含真实的本
 | --- | --- |
 | 自动化测试 | 2026-12-09 重跑 42 项，全部通过。模型适配器覆盖模拟传输验证。 |
 | 离线 fixture Eval | 2026-12-09 重跑 19/19 通过。校准集 4/4、回归集 9/9、留出集 6/6，外部模型请求为 0。 |
-| 真实 LLM Eval | 待完成。已提供兼容适配器和独立真实评测模式，端点兼容性、模型质量、延迟和费用需实测。 |
+| 真实 LLM 校准 | 2026-12-09 在阿里云百炼北京端点通过单次探测，`qwen4-max` 校准 4/4 通过，外部模型请求 15 次。真实回归集和留出集待评测。 |
 
 配置真实服务后显式使用 `--mode llm`。先运行校准和回归，再运行留出集。保留服务和模型名称、数据集哈希、逐例结果、token 用量及费用。
 
 ```sh
-python -B -X utf8 -m app.evaluation --mode llm --split calibration --output data/eval-llm-calibration.json
+python test_qwen_max.py
+python -B -X utf8 -m app.evaluation --mode llm --split calibration --output data/eval-qwen4-max-calibration.json
 python -B -X utf8 -m app.evaluation --mode llm --split regression --output data/eval-llm-regression.json
 python -B -X utf8 -m app.evaluation --mode llm --split holdout --output data/eval-llm-holdout.json
 ```
