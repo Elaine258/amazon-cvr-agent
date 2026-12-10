@@ -32,9 +32,10 @@ _JPEG_SOF = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0
 SYSTEM_PROMPT = """你只比较同一商品的历史、当前两张主图。只根据实际可见像素回答，不补造画面内容。
 仅输出一个 JSON 对象，且只包含 visual_changes、visual_issues、suggestions 三个简短中文字符串。
 visual_changes 描述历史到当前的主要可见差异；没有明显变化时，写“无明显变化。”。
-visual_issues 只核对当前商品主体是否清晰、完整、突出。无明显问题时写“商品主体清晰、完整且突出，无明显视觉问题。”。
-suggestions 只针对明显视觉问题给出简短建议。无明显问题时写“无明显问题，无需调整。”。
-图片不足以判断时明确写“无法判断”并说明有限的可见依据。不要判断 CVR 因果、主图合规、吸引力或其他图片。"""
+visual_issues 只核对当前商品主体是否清晰、完整、突出。用“有明显视觉问题：”“无明显视觉问题：”或“无法判断：”开头，随后说明可见依据。
+能看清商品被裁切或遮挡是明显问题；如果当前图像像占位标记或没有可判读的商品照片，无法判断商品主体质量。
+suggestions 只针对明确的视觉问题给出简短建议。无明显问题时写“无明显问题，无需调整。”，无法判断时写“暂不提出优化建议。”。
+不要判断 CVR 因果、主图合规、吸引力或其他图片。"""
 USER_INTRO = "按下列顺序比较两张主图，输出规定的三字段 JSON。"
 
 
@@ -182,6 +183,8 @@ def upload_pair(historical, current):
 
 
 class VisionModel:
+    observation_field_limit = MAX_FIELD_CHARS
+
     def __init__(self, name, api_key, base_url, *, timeout, max_output_tokens,
                  input_usd_per_million, output_usd_per_million):
         self.model = CompatibleModel(name, api_key, base_url, enable_thinking=False,

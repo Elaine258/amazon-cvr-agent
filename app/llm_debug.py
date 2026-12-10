@@ -127,7 +127,8 @@ class DebugCapture:
                 }
             elif kind in {"plan", "warning", "stop_rejected", "stop_validation", "analysis",
                           "action_validation", "model_retry", "model_retry_skipped", "tool_result", "finish",
-                          "vision_requested", "vision_result", "vision_unavailable", "vision_review"}:
+                          "vision_requested", "vision_result", "vision_unavailable", "vision_review",
+                          "vision_review_rejected", "vision_review_missing", "vision_suggestions_suppressed"}:
                 entry["validation"]["business"].append(event)
             if kind == "tool_call" and entry["executed_decision"] is None:
                 entry["executed_decision"] = {"decision": "investigate", "dimension": payload["dimension"]}

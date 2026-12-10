@@ -89,11 +89,12 @@ anomaly.status 为 normal 时按经营复核处理，避免称为转化异常。
 每轮选择一个调查工具或者结束，按当前观测与剩余预算更新计划。选择原因可为初始假设、复核历史、后续排查、处理冲突或补充覆盖。
 不要因首次发现不利因素自动停止。多个维度可能同时变化。历史诊断是待复核假设，历史证据只用于比较。
 只引用当前可比较 evidence。逐条从 facts 复制 metric/current/reference/signal，并验证 current 相对 reference 的方向。不得用有效 ID 支持其它事实、机制或因果关系。
-未查维度必须继续调查，直到独立 preflight 证明不适用或资料不可取得，或预算已阻止后续调查。已有可信历史候选仍需复核。
+未查维度必须继续调查，直到可信预检已确认延期或预算阻止后续调查。已有可信历史候选仍需复核。
+可信预检的延期理由和证明由系统从独立记录核验并写入报告。结束时省略 stop，无需复制预检证明。运行时工具失败保留为调查失败，不能作为可信预检。
 选择至多 3 项必要的人工核查行动。intent 使用该维度的可用选项。给六个排序因素各填 0–3 的相对评分，依据本期证据与人工操作的相对权衡，标出决定排序的 decisive_factors 和对应 tradeoff。rank 为建议次序，1 最优先。冲突用 verify_conflict 并引用冲突双方。不要提供执行指令或不可验证的事实。
 只输出一种 JSON 对象。
 {"decision":"investigate","dimension":"<available_dimensions 的值>","basis":"initial|history|follow_up|conflict|coverage","hypotheses":["<维度>"]}
-或 {"decision":"finish","candidates":[{"dimension":"<维度>","claims":[{"evidence_id":"<当前证据 ID>","metric":"<facts.metric>","current":0,"reference":0,"comparison":"higher|lower|equal","signal":"risk|counter|neutral"}]}],"open_questions":[{"dimension":"<维度>","topic":"verify_change|verify_reference|verify_scope|corroborate"}],"actions":[{"dimension":"<维度>","intent":"<action_options 的选项>","reason":"confirm_observation|check_timing|test_intervention|reconcile_sources","evidence_ids":["<当前证据 ID>"],"rank":1,"ranking_factors":{"business_impact":2,"evidence_reliability":2,"intervenability":3,"urgency":2,"execution_cost":1,"risk":1},"decisive_factors":["execution_cost"],"tradeoff":"prioritize_impact|prioritize_evidence|act_where_possible|act_soon|start_low_cost|reduce_risk"}],"stop":{"deferred":[{"dimension":"<维度>","reason":"source_unavailable|out_of_scope","proof_id":"<preflight 的证据 ID>"}]},"partial":false}。
+或 {"decision":"finish","candidates":[{"dimension":"<维度>","claims":[{"evidence_id":"<当前证据 ID>","metric":"<facts.metric>","current":0,"reference":0,"comparison":"higher|lower|equal","signal":"risk|counter|neutral"}]}],"open_questions":[{"dimension":"<维度>","topic":"verify_change|verify_reference|verify_scope|corroborate"}],"actions":[{"dimension":"<维度>","intent":"<action_options 的选项>","reason":"confirm_observation|check_timing|test_intervention|reconcile_sources","evidence_ids":["<当前证据 ID>"],"rank":1,"ranking_factors":{"business_impact":2,"evidence_reliability":2,"intervenability":3,"urgency":2,"execution_cost":1,"risk":1},"decisive_factors":["execution_cost"],"tradeoff":"prioritize_impact|prioritize_evidence|act_where_possible|act_soon|start_low_cost|reduce_risk"}],"partial":false}。
 如结论需保留疑问或维度无法调查，应如实标识。"""
 
 
@@ -170,7 +171,7 @@ _QWEN_AGENT_FORMAT = {
                 "candidates": {"type": "array", "items": {"type": "object"}},
                 "open_questions": {"type": "array", "items": {"type": "object"}},
                 "actions": {"type": "array"},
-                "stop": {"type": "object"},
+                "stop": {"type": "object", "description": "Legacy compatibility only. Omit. The system ignores it."},
                 "partial": {"type": "boolean"},
             },
             "required": ["decision"],
@@ -205,17 +206,18 @@ _VISION_INSTRUCTIONS = (
     "\n商品内容调查仍用 dimension=content。先查询经营变更记录。看到 vision.available 为 true 后，"
     "只有需要核实主图可见变化或商品主体时，才可额外请求 "
     '{"decision":"investigate","dimension":"content","basis":"compare_main_images"}。'
-    "有潜在重要变化就尽早决定是否查图，以免用尽预算；相同图片或已有充分解释时可跳过。"
-    "图片对比与其他工具共享预算。若收到 vision.observation，请将它作为辅助信息，并在 finish 时用 "
-    "visual_review=review_main_image|no_obvious_issue|uncertain 记录判断。"
-    "仅明确的主体可见问题可建议人工复核；背景等普通差异不是主体问题。"
+    "内容调查后先权衡图片变化是否值得占用一个经营维度的工具额度；确有调查价值时可立即请求。"
+    "相同图片、无关变化或已有充分经营证据时可跳过。图片对比与其他工具共享预算。"
+    "收到 vision.observation 时将它用作辅助信息，并在 finish 时用 visual_review 记录综合判断："
+    "明确问题为 review_main_image，无明显问题为 no_obvious_issue，无法确认则为 uncertain。"
+    "用 vision.observation_assessment 核对观察口径。背景等普通差异不是主体问题。"
     "视觉描述不可写入 claims、不可代替经营 evidence，也不可用来认定 CVR 因果关系。"
     "若视觉不可用，继续使用现有经营证据。"
 )
 _QWEN_COMPACT_OUTPUT = (
     "\n输出紧凑的单行 JSON，不要缩进、Markdown 或额外字段。candidates 中每个维度只出现一次，"
     "同一候选的 claims 中每个 evidence_id 只出现一次。保留所有相关证据引用以及必需的 claims 字段、"
-    "停止依据、必要问题和行动建议的六项排序因素。"
+    "必要问题和行动建议的六项排序因素。"
 )
 _PREVIEW_KEYS = frozenset({"choices", "message", "content", "finish_reason", "model", "usage", "prompt_tokens",
                            "completion_tokens", "total_tokens", "decision", "dimension", "basis", "hypotheses",
@@ -286,6 +288,9 @@ def _shape_error(item, path, fields):
 
 
 def _agent_schema_error(decision, *, vision_enabled=False):
+    # Older providers may still include a stop object. Only the verified preflight controls deferral.
+    if "stop" in decision and not isinstance(decision["stop"], dict):
+        return "$.stop"
     kind = decision.get("decision")
     if kind == "investigate":
         return _shape_error(decision, "$", {"dimension": (str,)})
@@ -315,15 +320,6 @@ def _agent_schema_error(decision, *, vision_enabled=False):
         visual_review = decision["visual_review"]
         if not isinstance(visual_review, str) or visual_review not in _VISUAL_REVIEW:
             return "$.visual_review"
-    if "stop" in decision:
-        error = _shape_error(decision["stop"], "$.stop", {"deferred": (list,)})
-        if error:
-            return error
-        for index, deferral in enumerate(decision["stop"]["deferred"]):
-            error = _shape_error(deferral, f"$.stop.deferred[{index}]",
-                                 {"dimension": (str,), "reason": (str,), "proof_id": (str,)})
-            if error:
-                return error
     # Keep action proposals subject to the existing per-item verifier and fallback metrics.
     return None
 
@@ -951,6 +947,19 @@ def add_model_usage(totals, measurement, charged):
     totals["elapsed_seconds"] = round(totals["elapsed_seconds"] + measurement["request_elapsed_seconds"], 4)
 
 
+def visual_assessment(issues):
+    if "无法判断" in issues or "无法确认" in issues:
+        return "uncertain"
+    if issues.startswith("有明显视觉问题"):
+        return "review_main_image"
+    if "无明显视觉问题" in issues:
+        return "no_obvious_issue"
+    # Earlier protocol responses did not have a prefix. Preserve recognizable observations conservatively.
+    if issues.startswith(("商品主体不完整", "主体不完整", "商品主体严重不完整", "主体边缘被裁切")):
+        return "review_main_image"
+    return "uncertain"
+
+
 def perform_vision(tool, pair, quote, deadline, call, emit, output_limit, *, debug=None, images=None):
     stage = "main_image_comparison"
     metadata = pair.public()
@@ -996,10 +1005,16 @@ def perform_vision(tool, pair, quote, deadline, call, emit, output_limit, *, deb
              retryable=False, http_status=error.http_status, **measurement)
     else:
         emit("model_response", "视觉 JSON 已通过三个字段的结构校验。", call=call, stage=stage, **measurement)
+    assessed = visual_assessment(observation["visual_issues"]) if observation else None
+    safe_suggestion = {"no_obvious_issue": "无明显问题，无需调整。", "uncertain": "暂不提出优化建议。"}.get(assessed)
+    if safe_suggestion is not None and observation["suggestions"] != safe_suggestion:
+        observation = {**observation, "suggestions": safe_suggestion}
+        emit("vision_suggestions_suppressed", "当前视觉观察不足以提供图片优化建议。", call=call,
+             dimension="content", observation_assessment=assessed)
     outcome = {"status": "completed" if observation else "unavailable", "model": tool.name,
                "reason": str(error) if error else None, "reason_code": error.kind if error else None,
                "images": {"historical": metadata["historical"], "current": metadata["current"]},
-               "observation": observation, "review": None}
+               "observation": observation, "observation_assessment": assessed, "review": None}
     emit("vision_result" if observation else "vision_unavailable",
          "已保存辅助视觉观察。" if observation else outcome["reason"], call=call,
          dimension="content", **outcome)
@@ -1093,7 +1108,10 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
                         emit("vision_unavailable", visual_result["reason"], dimension="content", **visual_result)
                 state["vision"] = {"available": visual_status == "available", "status": visual_status,
                                    "changed": visual_result.get("changed"), "reason": visual_result["reason"],
-                                   "observation": visual_result["observation"]}
+                                   "observation": visual_result["observation"],
+                                   "observation_assessment": visual_result.get("observation_assessment"),
+                                   "remaining_tool_calls": tool_limit - tools_used,
+                                   "remaining_model_calls": model_limit - calls - 1}
         quote = model.quote(state, output_limit)
         if cost + quote.total > cost_limit:
             stop_reason = "下一次模型请求的费用预留超过诊断预算。"
@@ -1197,8 +1215,13 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
                 emit("vision_unavailable", "未执行图片对比。先调查商品内容并确认图片与预算可用。",
                      call=calls, dimension="content", reason_code="not_available")
                 continue
-            # Reserve a subsequent primary-model decision and leave time for synthesis.
-            followup_quote = model.quote(state, output_limit)
+            # Reserve synthesis including the longest legal serialized observation, not only the pre-tool state.
+            field_max = "\x00" * vision.observation_field_limit
+            followup = {**state, "vision": {**state["vision"], "status": "completed",
+                                           "observation_assessment": "review_main_image",
+                                           "observation": {name: field_max for name in
+                                                           ("visual_changes", "visual_issues", "suggestions")}}}
+            followup_quote = model.quote(followup, output_limit)
             visual_deadline = min(deadline - 2, time.monotonic() + vision.timeout)
             if (cost + visual_quote.total + followup_quote.total > cost_limit or
                     time.monotonic() >= visual_deadline):
@@ -1351,10 +1374,14 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
             visual_result.update(status="not_requested", reason="主模型本次未请求图片对比。")
         if visual_result["status"] == "completed":
             review = (final or {}).get("visual_review")
-            issues = visual_result["observation"]["visual_issues"]
-            if review == "review_main_image" and ("无明显视觉问题" in issues or "无法判断" in issues):
-                emit("vision_review_rejected", "复核建议与视觉问题描述不一致。", dimension="content", assessment=review)
-            elif isinstance(review, str) and review in _VISUAL_REVIEW:
+            assessed = visual_result["observation_assessment"]
+            if review is None:
+                emit("vision_review_missing", "主模型没有给出可核验的视觉综合判断。", dimension="content",
+                     observation_assessment=assessed)
+            elif review != assessed:
+                emit("vision_review_rejected", "主模型判断与可核验的视觉观察不一致。", dimension="content",
+                     assessment=review, observation_assessment=assessed)
+            else:
                 visual_result["review"] = {"assessment": review, "label": _VISUAL_REVIEW[review]}
                 emit("vision_review", "已记录主模型对辅助视觉观察的综合判断。", dimension="content",
                      **visual_result["review"])

@@ -1,0 +1,160 @@
+{
+  "kind": "local_product_live_smoke",
+  "verification_date": "2026-12-10",
+  "data_mode": "simulation",
+  "startup": "Windows start.bat opened Chrome",
+  "shutdown": "Windows stop.bat closed the isolated server",
+  "standalone": {
+    "case": "container_background",
+    "visual": {
+      "status": "completed",
+      "model": "qwen3.8-flash",
+      "observation": {
+        "visual_changes": "主要可见差异为背景色由历史图的浅灰白色变为当前图的纯蓝色，商品下方的投影颜色也由浅灰色变为深蓝色。",
+        "visual_issues": "无明显视觉问题：商品主体完整清晰，无裁切或遮挡现象。",
+        "suggestions": "无明显问题，无需调整。"
+      },
+      "observation_assessment": "no_obvious_issue",
+      "review": null,
+      "reason_code": null
+    },
+    "usage": {
+      "model": "qwen3.8-flash",
+      "calls": 1,
+      "input_tokens": 638,
+      "output_tokens": 70,
+      "total_tokens": 708,
+      "cost_usd": 0.00010386,
+      "elapsed_seconds": 1.75
+    }
+  },
+  "workbench_diagnosis": {
+    "asin": "SIM0000002",
+    "cycle": 12,
+    "status": "limited",
+    "visual": {
+      "status": "completed",
+      "model": "qwen3.8-flash",
+      "observation": {
+        "visual_changes": "当前主图相比历史主图为极度放大的局部特写，仅展示了杯身正面的一部分。画面中完全缺失了把手、完整的黑色杯盖以及底部的投影区域。",
+        "visual_issues": "有明显视觉问题：商品主体严重被裁切，无法看到完整的水杯轮廓和关键部件（如把手），导致商品全貌不清晰且展示不完整。",
+        "suggestions": "调整图片构图与缩放比例，确保水杯整体完整显示在画面中央，包含杯盖、把手及杯身全貌。"
+      },
+      "observation_assessment": "review_main_image",
+      "review": {
+        "assessment": "review_main_image",
+        "label": "当前主图有值得人工复核的可见问题。"
+      },
+      "reason_code": null
+    },
+    "usage": {
+      "model_calls": 7,
+      "tool_calls": 4,
+      "elapsed_seconds": 23.985,
+      "cost_usd": 0.02301696568,
+      "reserved_cost_usd": 0.10477598582,
+      "input_tokens": 13224,
+      "output_tokens": 1041,
+      "missing_provider_usage": false,
+      "provider_reported_call_cost_usd": null,
+      "models": {
+        "primary": {
+          "model": "qwen4-max",
+          "calls": 6,
+          "input_tokens": 12586,
+          "output_tokens": 924,
+          "total_tokens": 13510,
+          "cost_usd": 0.02289477568,
+          "elapsed_seconds": 15.829
+        },
+        "vision": {
+          "model": "qwen3.8-flash",
+          "calls": 1,
+          "input_tokens": 638,
+          "output_tokens": 117,
+          "total_tokens": 755,
+          "cost_usd": 0.00012219,
+          "elapsed_seconds": 7.968
+        }
+      }
+    },
+    "investigation": {
+      "state": "budget_limited",
+      "covered": [
+        "price",
+        "content",
+        "reputation"
+      ],
+      "failed": [],
+      "deferred": [],
+      "required": [
+        "inventory",
+        "competition"
+      ],
+      "rejected_attempts": 1
+    },
+    "rounds": [
+      {
+        "call": 1,
+        "model": "qwen4-max",
+        "response": true,
+        "parsed": true,
+        "schema_status": "passed"
+      },
+      {
+        "call": 2,
+        "model": "qwen4-max",
+        "response": true,
+        "parsed": true,
+        "schema_status": "passed"
+      },
+      {
+        "call": 3,
+        "model": "qwen4-max",
+        "response": true,
+        "parsed": true,
+        "schema_status": "passed"
+      },
+      {
+        "call": 4,
+        "model": "qwen3.8-flash",
+        "response": true,
+        "parsed": true,
+        "schema_status": "passed"
+      },
+      {
+        "call": 5,
+        "model": "qwen4-max",
+        "response": true,
+        "parsed": true,
+        "schema_status": "passed"
+      },
+      {
+        "call": 6,
+        "model": "qwen4-max",
+        "response": true,
+        "parsed": true,
+        "schema_status": "passed"
+      },
+      {
+        "call": 7,
+        "model": "qwen4-max",
+        "response": true,
+        "parsed": true,
+        "schema_status": "passed"
+      }
+    ]
+  },
+  "debug_check": {
+    "export_matches_read": true,
+    "upload_previews_match_sha256": true,
+    "cross_site_http_status": 403,
+    "browser_vision_round": 4,
+    "browser_opened_visual_debug": true
+  },
+  "features_off_check": {
+    "monitor_asins": 100,
+    "history_preserved": true,
+    "debug_and_vision_http_status": 404
+  }
+}

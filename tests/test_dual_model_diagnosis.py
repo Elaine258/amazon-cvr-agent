@@ -98,3 +98,37 @@ class DualModelTest(unittest.TestCase):
         })
         self.assertIsNone(result["visual"]["review"])
         self.assertTrue(any(event["type"] == "vision_review_rejected" for event in result["trace"]))
+
+    def test_each_visual_class_accepts_only_its_matching_main_model_review(self):
+        assessments = {
+            "review_main_image": "有明显视觉问题：主体被遮挡。",
+            "no_obvious_issue": "无明显视觉问题：主体完整。",
+            "uncertain": "无法判断：当前文件是占位图。",
+        }
+        for expected, issues in assessments.items():
+            for proposed in assessments:
+                with self.subTest(expected=expected, proposed=proposed):
+                    finish = {**FINISH, "visual_review": proposed}
+                    result, main, _ = self.configure([
+                        self.investigate("content"), VISION_REQUEST, self.investigate("price"), finish,
+                    ], settings={"max_tool_calls": 3}, observation={
+                        "visual_changes": "主图已更换。", "visual_issues": issues, "suggestions": "立即重做主图。",
+                    })
+                    self.assertEqual(expected, main.context[2]["vision"]["observation_assessment"])
+                    self.assertEqual(expected, result["visual"]["observation_assessment"])
+                    self.assertEqual(proposed if proposed == expected else None,
+                                     (result["visual"]["review"] or {}).get("assessment"))
+                    self.assertEqual("not_established", result["causal_status"])
+                    if expected != "review_main_image":
+                        self.assertNotIn("立即重做主图", result["visual"]["observation"]["suggestions"])
+                    event = "vision_review" if proposed == expected else "vision_review_rejected"
+                    self.assertTrue(any(entry["type"] == event for entry in result["trace"]))
+
+    def test_missing_main_review_keeps_observation_without_inventing_synthesis(self):
+        finish = {key: value for key, value in FINISH.items() if key != "visual_review"}
+        result, _, _ = self.configure([
+            self.investigate("content"), VISION_REQUEST, self.investigate("price"), finish,
+        ], settings={"max_tool_calls": 3})
+        self.assertTrue(result["visual"]["observation"])
+        self.assertIsNone(result["visual"]["review"])
+        self.assertTrue(any(entry["type"] == "vision_review_missing" for entry in result["trace"]))

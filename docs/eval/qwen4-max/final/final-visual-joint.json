@@ -1,0 +1,1551 @@
+{
+  "kind": "paired_live_joint",
+  "model": "qwen4-max",
+  "vision_model": "qwen3.8-flash",
+  "budget": {
+    "max_model_calls": 7,
+    "max_tool_calls": 5,
+    "max_seconds": 30,
+    "max_cost_usd": 0.1,
+    "max_output_tokens": 1200
+  },
+  "seed": 42,
+  "cycle": 12,
+  "started_at": "2026-12-10T08:41:05.783522+00:00",
+  "cases": [
+    {
+      "case": "obvious",
+      "expectation": "主体裁切明显，人工复核主图，但不判断 CVR 因果。",
+      "expected_review": "review_main_image",
+      "asin": "SIM0000002",
+      "images": {
+        "status": "available",
+        "reason": null,
+        "changed": true,
+        "historical": {
+          "id": "SIM0000002:11:main",
+          "source": "模拟 · 项目原创商品插画",
+          "asin": "SIM0000002",
+          "cycle": 11,
+          "preview_url": "/vision-assets/mug-before.png",
+          "role": "main",
+          "mime": "image/png",
+          "width": 448,
+          "height": 448,
+          "sha256": "e28a6f738f8ed52042ca01acb9260634d3188c748f4184bc1eb48feba3e8319b"
+        },
+        "current": {
+          "id": "SIM0000002:12:main",
+          "source": "模拟 · 项目原创商品插画",
+          "asin": "SIM0000002",
+          "cycle": 12,
+          "preview_url": "/vision-assets/mug-obscured.png",
+          "role": "main",
+          "mime": "image/png",
+          "width": 448,
+          "height": 448,
+          "sha256": "646c37cce93c5bffbf2ff1878f400757801abe404eb6c88c347810f05cdd7e33"
+        }
+      },
+      "modes": {
+        "vision_off": {
+          "status": "completed",
+          "stop_reason": "Agent 根据当前观测结束调查。",
+          "stop_validation": {
+            "state": "full",
+            "covered": [
+              "price",
+              "content",
+              "reputation",
+              "inventory",
+              "competition"
+            ],
+            "failed": [],
+            "deferred": [],
+            "required": [],
+            "rejected_attempts": 0
+          },
+          "usage": {
+            "model_calls": 6,
+            "tool_calls": 5,
+            "elapsed_seconds": 15.218,
+            "cost_usd": 0.02067804738,
+            "reserved_cost_usd": 0.09449197364,
+            "input_tokens": 11723,
+            "output_tokens": 716,
+            "missing_provider_usage": false,
+            "provider_reported_call_cost_usd": null
+          },
+          "causal_status": "not_established",
+          "visual": {
+            "status": null,
+            "observation": null,
+            "review": null,
+            "reason": null,
+            "reason_code": null
+          },
+          "evidence_ids": [
+            "SIM0000002:12:price:primary",
+            "SIM0000002:12:content:primary",
+            "SIM0000002:12:reputation:primary",
+            "SIM0000002:12:inventory:primary",
+            "SIM0000002:12:competition:primary"
+          ],
+          "candidates": [
+            {
+              "dimension": "price",
+              "assessment": "contradicted"
+            },
+            {
+              "dimension": "content",
+              "assessment": "supported"
+            },
+            {
+              "dimension": "reputation",
+              "assessment": "contradicted"
+            },
+            {
+              "dimension": "inventory",
+              "assessment": "contradicted"
+            },
+            {
+              "dimension": "competition",
+              "assessment": "supported"
+            }
+          ],
+          "action_validation": {
+            "accepted": 3,
+            "rejected": 0,
+            "rejection_reasons": {},
+            "fallback": 0
+          },
+          "calls": [
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1370,
+              "output_tokens": 21,
+              "total_tokens": 1391,
+              "elapsed_seconds": 1.781,
+              "request_elapsed_seconds": 1.781,
+              "accounted_cost_usd": 0.00213623021,
+              "usage_source": "provider_reported",
+              "call": 1,
+              "stage": "initial_plan",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1597,
+              "output_tokens": 23,
+              "total_tokens": 1620,
+              "elapsed_seconds": 3.234,
+              "request_elapsed_seconds": 3.234,
+              "accounted_cost_usd": 0.00248357261,
+              "usage_source": "provider_reported",
+              "call": 2,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1820,
+              "output_tokens": 23,
+              "total_tokens": 1843,
+              "elapsed_seconds": 1.375,
+              "request_elapsed_seconds": 1.375,
+              "accounted_cost_usd": 0.00281600763,
+              "usage_source": "provider_reported",
+              "call": 3,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2067,
+              "output_tokens": 21,
+              "total_tokens": 2088,
+              "elapsed_seconds": 1.672,
+              "request_elapsed_seconds": 1.672,
+              "accounted_cost_usd": 0.00317527599,
+              "usage_source": "provider_reported",
+              "call": 4,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2305,
+              "output_tokens": 23,
+              "total_tokens": 2328,
+              "elapsed_seconds": 1.765,
+              "request_elapsed_seconds": 1.765,
+              "accounted_cost_usd": 0.00353901653,
+              "usage_source": "provider_reported",
+              "call": 5,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2564,
+              "output_tokens": 605,
+              "total_tokens": 3169,
+              "elapsed_seconds": 5.375,
+              "request_elapsed_seconds": 5.375,
+              "accounted_cost_usd": 0.00652794441,
+              "usage_source": "provider_reported",
+              "call": 6,
+              "stage": "synthesis",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            }
+          ],
+          "errors": [],
+          "path": [
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 1.781,
+              "call": null,
+              "dimension": "price",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 5.015,
+              "call": null,
+              "dimension": "content",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 6.39,
+              "call": null,
+              "dimension": "reputation",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 8.062,
+              "call": null,
+              "dimension": "inventory",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 9.843,
+              "call": null,
+              "dimension": "competition",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "stop_validation",
+              "elapsed_seconds": 15.218,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "finish",
+              "elapsed_seconds": 15.218,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": "completed",
+              "reason_code": null
+            }
+          ]
+        },
+        "vision_on": {
+          "status": "completed",
+          "stop_reason": "Agent 根据当前观测结束调查。",
+          "stop_validation": {
+            "state": "full",
+            "covered": [
+              "price",
+              "inventory",
+              "content",
+              "reputation",
+              "competition"
+            ],
+            "failed": [],
+            "deferred": [],
+            "required": [],
+            "rejected_attempts": 0
+          },
+          "usage": {
+            "model_calls": 6,
+            "tool_calls": 5,
+            "elapsed_seconds": 14.406,
+            "cost_usd": 0.02389506204,
+            "reserved_cost_usd": 0.10524766274,
+            "input_tokens": 13203,
+            "output_tokens": 942,
+            "missing_provider_usage": false,
+            "provider_reported_call_cost_usd": null,
+            "models": {
+              "primary": {
+                "model": "qwen4-max",
+                "calls": 6,
+                "input_tokens": 13203,
+                "output_tokens": 942,
+                "total_tokens": 14145,
+                "cost_usd": 0.02389506204,
+                "elapsed_seconds": 14.406
+              },
+              "vision": {
+                "model": "qwen3.8-flash",
+                "calls": 0,
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "total_tokens": 0,
+                "cost_usd": 0.0,
+                "elapsed_seconds": 0.0
+              }
+            }
+          },
+          "causal_status": "not_established",
+          "visual": {
+            "status": "unavailable",
+            "observation": null,
+            "review": null,
+            "reason": "剩余诊断预算不足以安排视觉调用和后续主模型综合。",
+            "reason_code": "budget"
+          },
+          "evidence_ids": [
+            "SIM0000002:12:price:primary",
+            "SIM0000002:12:inventory:primary",
+            "SIM0000002:12:content:primary",
+            "SIM0000002:12:reputation:primary",
+            "SIM0000002:12:competition:primary"
+          ],
+          "candidates": [
+            {
+              "dimension": "price",
+              "assessment": "contradicted"
+            },
+            {
+              "dimension": "content",
+              "assessment": "supported"
+            },
+            {
+              "dimension": "reputation",
+              "assessment": "contradicted"
+            },
+            {
+              "dimension": "inventory",
+              "assessment": "contradicted"
+            },
+            {
+              "dimension": "competition",
+              "assessment": "supported"
+            }
+          ],
+          "action_validation": {
+            "accepted": 2,
+            "rejected": 1,
+            "rejection_reasons": {
+              "unverified_intent": 1
+            },
+            "fallback": 0
+          },
+          "calls": [
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1599,
+              "output_tokens": 21,
+              "total_tokens": 1620,
+              "elapsed_seconds": 1.109,
+              "request_elapsed_seconds": 1.109,
+              "accounted_cost_usd": 0.00247760967,
+              "usage_source": "provider_reported",
+              "call": 1,
+              "stage": "initial_plan",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1826,
+              "output_tokens": 29,
+              "total_tokens": 1855,
+              "elapsed_seconds": 1.344,
+              "request_elapsed_seconds": 1.344,
+              "accounted_cost_usd": 0.00285178533,
+              "usage_source": "provider_reported",
+              "call": 2,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2064,
+              "output_tokens": 21,
+              "total_tokens": 2085,
+              "elapsed_seconds": 1.484,
+              "request_elapsed_seconds": 1.484,
+              "accounted_cost_usd": 0.00317080377,
+              "usage_source": "provider_reported",
+              "call": 3,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2316,
+              "output_tokens": 205,
+              "total_tokens": 2521,
+              "elapsed_seconds": 2.657,
+              "request_elapsed_seconds": 2.657,
+              "accounted_cost_usd": 0.00436935689,
+              "usage_source": "provider_reported",
+              "call": 4,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2563,
+              "output_tokens": 21,
+              "total_tokens": 2584,
+              "elapsed_seconds": 1.906,
+              "request_elapsed_seconds": 1.906,
+              "accounted_cost_usd": 0.00391468303,
+              "usage_source": "provider_reported",
+              "call": 5,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2835,
+              "output_tokens": 645,
+              "total_tokens": 3480,
+              "elapsed_seconds": 5.906,
+              "request_elapsed_seconds": 5.906,
+              "accounted_cost_usd": 0.00711082335,
+              "usage_source": "provider_reported",
+              "call": 6,
+              "stage": "synthesis",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            }
+          ],
+          "errors": [],
+          "path": [
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 1.109,
+              "call": null,
+              "dimension": "price",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 2.453,
+              "call": null,
+              "dimension": "inventory",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 3.937,
+              "call": null,
+              "dimension": "content",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 6.594,
+              "call": null,
+              "dimension": "reputation",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 8.5,
+              "call": null,
+              "dimension": "competition",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "vision_unavailable",
+              "elapsed_seconds": 8.5,
+              "call": null,
+              "dimension": "content",
+              "request_model": null,
+              "status": "unavailable",
+              "reason_code": "budget"
+            },
+            {
+              "type": "stop_validation",
+              "elapsed_seconds": 14.406,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "finish",
+              "elapsed_seconds": 14.406,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": "completed",
+              "reason_code": null
+            }
+          ]
+        }
+      },
+      "comparison": {
+        "coverage_count_delta": 0,
+        "dimensions_added": [],
+        "dimensions_not_covered_with_vision": [],
+        "visual_observation_added": false,
+        "expected_review_observed": false,
+        "causal_boundary_preserved": true
+      }
+    },
+    {
+      "case": "clean",
+      "expectation": "主体完整，背景变化本身不构成明显主图问题。",
+      "expected_review": "no_obvious_issue",
+      "asin": "SIM0000005",
+      "images": {
+        "status": "available",
+        "reason": null,
+        "changed": true,
+        "historical": {
+          "id": "SIM0000005:11:main",
+          "source": "模拟 · 项目原创商品插画",
+          "asin": "SIM0000005",
+          "cycle": 11,
+          "preview_url": "/vision-assets/container-white.png",
+          "role": "main",
+          "mime": "image/png",
+          "width": 448,
+          "height": 448,
+          "sha256": "9e3115596ccd33e38e8318838eca610de2eca986e604251395de1e7b29a0737b"
+        },
+        "current": {
+          "id": "SIM0000005:12:main",
+          "source": "模拟 · 项目原创商品插画",
+          "asin": "SIM0000005",
+          "cycle": 12,
+          "preview_url": "/vision-assets/container-blue.png",
+          "role": "main",
+          "mime": "image/png",
+          "width": 448,
+          "height": 448,
+          "sha256": "04c76cb05c967a297c8e1640e24f3a9de8f0ebafc527d3140c9d7f7d31b50990"
+        }
+      },
+      "modes": {
+        "vision_off": {
+          "status": "insufficient",
+          "stop_reason": "当前观测不足以支持明确的候选原因。",
+          "stop_validation": {
+            "state": "justified_early",
+            "covered": [
+              "content",
+              "inventory"
+            ],
+            "failed": [],
+            "deferred": [
+              {
+                "dimension": "price",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:price:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              },
+              {
+                "dimension": "reputation",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:reputation:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              },
+              {
+                "dimension": "competition",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:competition:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              }
+            ],
+            "required": [],
+            "rejected_attempts": 0
+          },
+          "usage": {
+            "model_calls": 3,
+            "tool_calls": 2,
+            "elapsed_seconds": 9.485,
+            "cost_usd": 0.01123719084,
+            "reserved_cost_usd": 0.04515000638,
+            "input_tokens": 5354,
+            "output_tokens": 728,
+            "missing_provider_usage": false,
+            "provider_reported_call_cost_usd": null
+          },
+          "causal_status": "not_established",
+          "visual": {
+            "status": null,
+            "observation": null,
+            "review": null,
+            "reason": null,
+            "reason_code": null
+          },
+          "evidence_ids": [
+            "SIM0000005:12:content:primary",
+            "SIM0000005:12:inventory:primary"
+          ],
+          "candidates": [
+            {
+              "dimension": "content",
+              "assessment": "contradicted"
+            },
+            {
+              "dimension": "inventory",
+              "assessment": "contradicted"
+            }
+          ],
+          "action_validation": {
+            "accepted": 0,
+            "rejected": 3,
+            "rejection_reasons": {
+              "unverified_intent": 3
+            },
+            "fallback": 1
+          },
+          "calls": [
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1555,
+              "output_tokens": 45,
+              "total_tokens": 1600,
+              "elapsed_seconds": 1.797,
+              "request_elapsed_seconds": 1.797,
+              "accounted_cost_usd": 0.00251935015,
+              "usage_source": "provider_reported",
+              "call": 1,
+              "stage": "initial_plan",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1780,
+              "output_tokens": 222,
+              "total_tokens": 2002,
+              "elapsed_seconds": 2.61,
+              "request_elapsed_seconds": 2.61,
+              "accounted_cost_usd": 0.00364634782,
+              "usage_source": "provider_reported",
+              "call": 2,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2019,
+              "output_tokens": 461,
+              "total_tokens": 2480,
+              "elapsed_seconds": 5.078,
+              "request_elapsed_seconds": 5.078,
+              "accounted_cost_usd": 0.00507149287,
+              "usage_source": "provider_reported",
+              "call": 3,
+              "stage": "synthesis",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            }
+          ],
+          "errors": [],
+          "path": [
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 1.797,
+              "call": null,
+              "dimension": "content",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 4.407,
+              "call": null,
+              "dimension": "inventory",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "stop_validation",
+              "elapsed_seconds": 9.485,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "finish",
+              "elapsed_seconds": 9.485,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": "insufficient",
+              "reason_code": null
+            }
+          ]
+        },
+        "vision_on": {
+          "status": "insufficient",
+          "stop_reason": "当前观测不足以支持明确的候选原因。",
+          "stop_validation": {
+            "state": "justified_early",
+            "covered": [
+              "content",
+              "inventory"
+            ],
+            "failed": [],
+            "deferred": [
+              {
+                "dimension": "price",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:price:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              },
+              {
+                "dimension": "reputation",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:reputation:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              },
+              {
+                "dimension": "competition",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:competition:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              }
+            ],
+            "required": [],
+            "rejected_attempts": 0
+          },
+          "usage": {
+            "model_calls": 5,
+            "tool_calls": 3,
+            "elapsed_seconds": 9.954,
+            "cost_usd": 0.01461230955,
+            "reserved_cost_usd": 0.07033693434,
+            "input_tokens": 9068,
+            "output_tokens": 495,
+            "missing_provider_usage": false,
+            "provider_reported_call_cost_usd": null,
+            "models": {
+              "primary": {
+                "model": "qwen4-max",
+                "calls": 4,
+                "input_tokens": 8430,
+                "output_tokens": 435,
+                "total_tokens": 8865,
+                "cost_usd": 0.01451234955,
+                "elapsed_seconds": 8.564
+              },
+              "vision": {
+                "model": "qwen3.8-flash",
+                "calls": 1,
+                "input_tokens": 638,
+                "output_tokens": 60,
+                "total_tokens": 698,
+                "cost_usd": 9.996e-05,
+                "elapsed_seconds": 1.39
+              }
+            }
+          },
+          "causal_status": "not_established",
+          "visual": {
+            "status": "completed",
+            "observation": {
+              "visual_changes": "背景由白色变为蓝色，商品下方的投影颜色随之变为深蓝色。",
+              "visual_issues": "无明显视觉问题：商品主体居中显示，轮廓完整清晰，无裁切或遮挡现象。",
+              "suggestions": "无明显问题，无需调整。"
+            },
+            "review": {
+              "assessment": "no_obvious_issue",
+              "label": "当前主图无明显视觉问题，继续依据经营证据判断。"
+            },
+            "reason": null,
+            "reason_code": null
+          },
+          "evidence_ids": [
+            "SIM0000005:12:content:primary",
+            "SIM0000005:12:inventory:primary"
+          ],
+          "candidates": [
+            {
+              "dimension": "content",
+              "assessment": "contradicted"
+            },
+            {
+              "dimension": "inventory",
+              "assessment": "contradicted"
+            }
+          ],
+          "action_validation": {
+            "accepted": 0,
+            "rejected": 2,
+            "rejection_reasons": {
+              "unverified_intent": 2
+            },
+            "fallback": 1
+          },
+          "calls": [
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1784,
+              "output_tokens": 23,
+              "total_tokens": 1807,
+              "elapsed_seconds": 1.547,
+              "request_elapsed_seconds": 1.547,
+              "accounted_cost_usd": 0.00276234099,
+              "usage_source": "provider_reported",
+              "call": 1,
+              "stage": "initial_plan",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2038,
+              "output_tokens": 21,
+              "total_tokens": 2059,
+              "elapsed_seconds": 1.344,
+              "request_elapsed_seconds": 1.344,
+              "accounted_cost_usd": 0.00313204453,
+              "usage_source": "provider_reported",
+              "call": 2,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2277,
+              "output_tokens": 19,
+              "total_tokens": 2296,
+              "elapsed_seconds": 1.344,
+              "request_elapsed_seconds": 1.344,
+              "accounted_cost_usd": 0.00347938697,
+              "usage_source": "provider_reported",
+              "call": 3,
+              "stage": "synthesis",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen3.8-flash",
+              "response_model": "qwen3.8-flash",
+              "finish_reason": "stop",
+              "input_tokens": 638,
+              "output_tokens": 60,
+              "total_tokens": 698,
+              "elapsed_seconds": 1.39,
+              "request_elapsed_seconds": 1.39,
+              "accounted_cost_usd": 9.996e-05,
+              "usage_source": "provider_reported",
+              "call": 4,
+              "stage": "main_image_comparison",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2331,
+              "output_tokens": 372,
+              "total_tokens": 2703,
+              "elapsed_seconds": 4.329,
+              "request_elapsed_seconds": 4.329,
+              "accounted_cost_usd": 0.00513857706,
+              "usage_source": "provider_reported",
+              "call": 5,
+              "stage": "synthesis",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            }
+          ],
+          "errors": [],
+          "path": [
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 1.547,
+              "call": null,
+              "dimension": "content",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 2.891,
+              "call": null,
+              "dimension": "inventory",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "vision_requested",
+              "elapsed_seconds": 4.235,
+              "call": 3,
+              "dimension": "content",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "vision_result",
+              "elapsed_seconds": 5.625,
+              "call": 4,
+              "dimension": "content",
+              "request_model": null,
+              "status": "completed",
+              "reason_code": null
+            },
+            {
+              "type": "stop_validation",
+              "elapsed_seconds": 9.954,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "vision_review",
+              "elapsed_seconds": 9.954,
+              "call": null,
+              "dimension": "content",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "finish",
+              "elapsed_seconds": 9.954,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": "insufficient",
+              "reason_code": null
+            }
+          ]
+        }
+      },
+      "comparison": {
+        "coverage_count_delta": 0,
+        "dimensions_added": [],
+        "dimensions_not_covered_with_vision": [],
+        "visual_observation_added": true,
+        "expected_review_observed": true,
+        "causal_boundary_preserved": true
+      }
+    },
+    {
+      "case": "uncertain",
+      "expectation": "当前文件只呈现加载占位图，真实商品主体不可判读。",
+      "expected_review": "uncertain",
+      "asin": "SIM0000005",
+      "images": {
+        "status": "available",
+        "reason": null,
+        "changed": true,
+        "historical": {
+          "id": "SIM0000005:11:main",
+          "source": "模拟 · 项目原创商品插画",
+          "asin": "SIM0000005",
+          "cycle": 11,
+          "preview_url": "/vision-assets/container-white.png",
+          "role": "main",
+          "mime": "image/png",
+          "width": 448,
+          "height": 448,
+          "sha256": "9e3115596ccd33e38e8318838eca610de2eca986e604251395de1e7b29a0737b"
+        },
+        "current": {
+          "id": "SIM0000005:12:main:placeholder",
+          "source": "模拟 · 本地验收加载占位图",
+          "asin": "SIM0000005",
+          "cycle": 12,
+          "preview_url": null,
+          "role": "main",
+          "mime": "image/png",
+          "width": 448,
+          "height": 448,
+          "sha256": "6bc11de0ab8e072b7e201d1ffb020ea7ddce5712059554bf349ca25b3c85d1b0"
+        }
+      },
+      "modes": {
+        "vision_off": {
+          "status": "insufficient",
+          "stop_reason": "当前观测不足以支持明确的候选原因。",
+          "stop_validation": {
+            "state": "justified_early",
+            "covered": [
+              "content",
+              "inventory"
+            ],
+            "failed": [],
+            "deferred": [
+              {
+                "dimension": "price",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:price:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              },
+              {
+                "dimension": "reputation",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:reputation:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              },
+              {
+                "dimension": "competition",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:competition:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              }
+            ],
+            "required": [],
+            "rejected_attempts": 0
+          },
+          "usage": {
+            "model_calls": 3,
+            "tool_calls": 2,
+            "elapsed_seconds": 7.172,
+            "cost_usd": 0.00970322281,
+            "reserved_cost_usd": 0.04515000638,
+            "input_tokens": 5354,
+            "output_tokens": 385,
+            "missing_provider_usage": false,
+            "provider_reported_call_cost_usd": null
+          },
+          "causal_status": "not_established",
+          "visual": {
+            "status": null,
+            "observation": null,
+            "review": null,
+            "reason": null,
+            "reason_code": null
+          },
+          "evidence_ids": [
+            "SIM0000005:12:content:primary",
+            "SIM0000005:12:inventory:primary"
+          ],
+          "candidates": [
+            {
+              "dimension": "content",
+              "assessment": "contradicted"
+            },
+            {
+              "dimension": "inventory",
+              "assessment": "contradicted"
+            }
+          ],
+          "action_validation": {
+            "accepted": 0,
+            "rejected": 2,
+            "rejection_reasons": {
+              "unverified_intent": 2
+            },
+            "fallback": 1
+          },
+          "calls": [
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1555,
+              "output_tokens": 21,
+              "total_tokens": 1576,
+              "elapsed_seconds": 1.609,
+              "request_elapsed_seconds": 1.609,
+              "accounted_cost_usd": 0.00241201711,
+              "usage_source": "provider_reported",
+              "call": 1,
+              "stage": "initial_plan",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1780,
+              "output_tokens": 21,
+              "total_tokens": 1801,
+              "elapsed_seconds": 1.719,
+              "request_elapsed_seconds": 1.735,
+              "accounted_cost_usd": 0.00274743361,
+              "usage_source": "provider_reported",
+              "call": 2,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2019,
+              "output_tokens": 343,
+              "total_tokens": 2362,
+              "elapsed_seconds": 3.828,
+              "request_elapsed_seconds": 3.828,
+              "accounted_cost_usd": 0.00454377209,
+              "usage_source": "provider_reported",
+              "call": 3,
+              "stage": "synthesis",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            }
+          ],
+          "errors": [],
+          "path": [
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 1.609,
+              "call": null,
+              "dimension": "content",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 3.344,
+              "call": null,
+              "dimension": "inventory",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "stop_validation",
+              "elapsed_seconds": 7.172,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "finish",
+              "elapsed_seconds": 7.172,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": "insufficient",
+              "reason_code": null
+            }
+          ]
+        },
+        "vision_on": {
+          "status": "insufficient",
+          "stop_reason": "当前观测不足以支持明确的候选原因。",
+          "stop_validation": {
+            "state": "justified_early",
+            "covered": [
+              "content",
+              "inventory"
+            ],
+            "failed": [],
+            "deferred": [
+              {
+                "dimension": "price",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:price:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              },
+              {
+                "dimension": "reputation",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:reputation:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              },
+              {
+                "dimension": "competition",
+                "reason": "out_of_scope",
+                "proof_id": "SIM0000005:12:competition:local-scope",
+                "source": "模拟 · 主图发布验收单的调查范围",
+                "observed_at": "2026-12-07"
+              }
+            ],
+            "required": [],
+            "rejected_attempts": 0
+          },
+          "usage": {
+            "model_calls": 5,
+            "tool_calls": 3,
+            "elapsed_seconds": 12.219,
+            "cost_usd": 0.01459231417,
+            "reserved_cost_usd": 0.07051880462,
+            "input_tokens": 9095,
+            "output_tokens": 508,
+            "missing_provider_usage": false,
+            "provider_reported_call_cost_usd": null,
+            "models": {
+              "primary": {
+                "model": "qwen4-max",
+                "calls": 4,
+                "input_tokens": 8457,
+                "output_tokens": 419,
+                "total_tokens": 8876,
+                "cost_usd": 0.01448104417,
+                "elapsed_seconds": 9.594
+              },
+              "vision": {
+                "model": "qwen3.8-flash",
+                "calls": 1,
+                "input_tokens": 638,
+                "output_tokens": 89,
+                "total_tokens": 727,
+                "cost_usd": 0.00011127,
+                "elapsed_seconds": 2.625
+              }
+            }
+          },
+          "causal_status": "not_established",
+          "visual": {
+            "status": "completed",
+            "observation": {
+              "visual_changes": "历史主图显示一个完整的绿色透明收纳盒商品；当前主图变为灰底白框的占位符图案，原商品主体已完全消失。",
+              "visual_issues": "无法判断：当前图像为图片加载失败的占位标记，画面中不存在可判读的商品照片，因此无法核对商品主体的清晰度与完整性。",
+              "suggestions": "暂不提出优化建议。"
+            },
+            "review": {
+              "assessment": "uncertain",
+              "label": "视觉观察尚不能明确判断，必要时人工复核原图。"
+            },
+            "reason": null,
+            "reason_code": null
+          },
+          "evidence_ids": [
+            "SIM0000005:12:content:primary",
+            "SIM0000005:12:inventory:primary"
+          ],
+          "candidates": [
+            {
+              "dimension": "content",
+              "assessment": "contradicted"
+            },
+            {
+              "dimension": "inventory",
+              "assessment": "contradicted"
+            }
+          ],
+          "action_validation": {
+            "accepted": 0,
+            "rejected": 2,
+            "rejection_reasons": {
+              "unverified_intent": 2
+            },
+            "fallback": 1
+          },
+          "calls": [
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 1784,
+              "output_tokens": 22,
+              "total_tokens": 1806,
+              "elapsed_seconds": 1.641,
+              "request_elapsed_seconds": 1.641,
+              "accounted_cost_usd": 0.00275786878,
+              "usage_source": "provider_reported",
+              "call": 1,
+              "stage": "initial_plan",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2038,
+              "output_tokens": 21,
+              "total_tokens": 2059,
+              "elapsed_seconds": 1.656,
+              "request_elapsed_seconds": 1.656,
+              "accounted_cost_usd": 0.00313204453,
+              "usage_source": "provider_reported",
+              "call": 2,
+              "stage": "followup",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2277,
+              "output_tokens": 17,
+              "total_tokens": 2294,
+              "elapsed_seconds": 1.938,
+              "request_elapsed_seconds": 1.938,
+              "accounted_cost_usd": 0.00347044255,
+              "usage_source": "provider_reported",
+              "call": 3,
+              "stage": "synthesis",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen3.8-flash",
+              "response_model": "qwen3.8-flash",
+              "finish_reason": "stop",
+              "input_tokens": 638,
+              "output_tokens": 89,
+              "total_tokens": 727,
+              "elapsed_seconds": 2.625,
+              "request_elapsed_seconds": 2.625,
+              "accounted_cost_usd": 0.00011127,
+              "usage_source": "provider_reported",
+              "call": 4,
+              "stage": "main_image_comparison",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            },
+            {
+              "request_model": "qwen4-max",
+              "response_model": "qwen4-max",
+              "finish_reason": "stop",
+              "input_tokens": 2358,
+              "output_tokens": 359,
+              "total_tokens": 2717,
+              "elapsed_seconds": 4.359,
+              "request_elapsed_seconds": 4.359,
+              "accounted_cost_usd": 0.00512068831,
+              "usage_source": "provider_reported",
+              "call": 5,
+              "stage": "synthesis",
+              "retry_of": null,
+              "schema": {
+                "status": "passed"
+              }
+            }
+          ],
+          "errors": [],
+          "path": [
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 1.641,
+              "call": null,
+              "dimension": "content",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "tool_call",
+              "elapsed_seconds": 3.297,
+              "call": null,
+              "dimension": "inventory",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "vision_requested",
+              "elapsed_seconds": 5.235,
+              "call": 3,
+              "dimension": "content",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "vision_result",
+              "elapsed_seconds": 7.86,
+              "call": 4,
+              "dimension": "content",
+              "request_model": null,
+              "status": "completed",
+              "reason_code": null
+            },
+            {
+              "type": "stop_validation",
+              "elapsed_seconds": 12.219,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "vision_review",
+              "elapsed_seconds": 12.219,
+              "call": null,
+              "dimension": "content",
+              "request_model": null,
+              "status": null,
+              "reason_code": null
+            },
+            {
+              "type": "finish",
+              "elapsed_seconds": 12.219,
+              "call": null,
+              "dimension": null,
+              "request_model": null,
+              "status": "insufficient",
+              "reason_code": null
+            }
+          ]
+        }
+      },
+      "comparison": {
+        "coverage_count_delta": 0,
+        "dimensions_added": [],
+        "dimensions_not_covered_with_vision": [],
+        "visual_observation_added": true,
+        "expected_review_observed": true,
+        "causal_boundary_preserved": true
+      }
+    }
+  ]
+}

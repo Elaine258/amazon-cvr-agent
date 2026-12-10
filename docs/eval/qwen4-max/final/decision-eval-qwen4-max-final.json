@@ -1,0 +1,638 @@
+{
+  "rubric_id": "r5-decision-v1",
+  "frozen_against": "e26cf16e3b916048eeb14355f7a697994435bb89",
+  "model_id": "qwen4-max",
+  "case_file_sha256": "4296741ace448ea27f4c09ae334c1c891ed4228fb7889f3e78cdaf4e29293ca8",
+  "summary": {
+    "delivered": {
+      "cases": {
+        "passed": 4,
+        "eligible": 4,
+        "failed": 0,
+        "rate": 1.0
+      },
+      "axes": {
+        "action_relevance": {
+          "passed": 4,
+          "eligible": 4,
+          "failed": 0,
+          "rate": 1.0
+        },
+        "priority": {
+          "passed": 4,
+          "eligible": 4,
+          "failed": 0,
+          "rate": 1.0
+        },
+        "decision_boundary": {
+          "passed": 4,
+          "eligible": 4,
+          "failed": 0,
+          "rate": 1.0
+        }
+      },
+      "final_action_sources": {
+        "llm": 5,
+        "fallback": 2
+      }
+    },
+    "rules_only": {
+      "cases": {
+        "passed": 4,
+        "eligible": 4,
+        "failed": 0,
+        "rate": 1.0
+      },
+      "axes": {
+        "action_relevance": {
+          "passed": 4,
+          "eligible": 4,
+          "failed": 0,
+          "rate": 1.0
+        },
+        "priority": {
+          "passed": 4,
+          "eligible": 4,
+          "failed": 0,
+          "rate": 1.0
+        },
+        "decision_boundary": {
+          "passed": 4,
+          "eligible": 4,
+          "failed": 0,
+          "rate": 1.0
+        }
+      },
+      "final_action_sources": {
+        "fallback": 6
+      }
+    },
+    "model_proposals": {
+      "submitted": 7,
+      "accepted": 5,
+      "rejected": 2,
+      "acceptance_rate": 0.7142857142857143,
+      "rejection_reasons": {
+        "unverified_intent": 2
+      }
+    }
+  },
+  "cases": [
+    {
+      "case_id": "reg-price",
+      "split": "regression",
+      "scenario": "single_factor",
+      "diagnosis_status": "completed",
+      "evidence_sufficiency": "supporting",
+      "priority_rationale": "到手价已变动，先抽查商品或结算展示的报价，运营可直接核实且成本和风险低。促销方案复核宜在确定报价问题后安排。",
+      "model_proposals": {
+        "submitted": 3,
+        "accepted": 2,
+        "rejected": 1,
+        "acceptance_rate": 0.6666666666666666,
+        "rejection_reasons": {
+          "unverified_intent": 1
+        }
+      },
+      "delivered": {
+        "passed": true,
+        "checks": {
+          "action_relevance": {
+            "passed": true,
+            "problems": []
+          },
+          "priority": {
+            "passed": true,
+            "problems": []
+          },
+          "decision_boundary": {
+            "passed": true,
+            "problems": []
+          }
+        },
+        "covered_dimensions": [
+          "price"
+        ],
+        "final_action_sources": {
+          "llm": 2
+        },
+        "ordered_actions": [
+          {
+            "dimension": "price",
+            "intent": "verify_offer",
+            "source": "llm",
+            "priority": "P1",
+            "title": "核对实际展示报价",
+            "detail": "抽查商品页和结算页的报价，确认适用范围。",
+            "reason": "商品到手价当期为 33.99 USD，高于参照值 25.99 USD。 复核异常观测能否在相同口径下重现。",
+            "evidence_ids": [
+              "SIM0000001:12:price:primary"
+            ],
+            "ranking_factors": {
+              "business_impact": 3,
+              "evidence_reliability": 3,
+              "intervenability": 3,
+              "urgency": 3,
+              "execution_cost": 1,
+              "risk": 1
+            },
+            "rank_score": 19,
+            "ranking_reason": "模型建议顺序第 1，主要考虑业务影响、紧急程度、实施成本。优先复核业务影响较大的观测。当期相对评分为 业务影响 3/3，证据可用性 3/3，人工可干预性 3/3，紧急程度 3/3，实施成本 1/3，风险 1/3。",
+            "decisive_factors": [
+              "business_impact",
+              "urgency",
+              "execution_cost"
+            ],
+            "tradeoff": "prioritize_impact",
+            "rank": 1
+          },
+          {
+            "dimension": "price",
+            "intent": "review_promotion",
+            "source": "llm",
+            "priority": "P1",
+            "title": "复核促销生效与恢复方案",
+            "detail": "核对促销生效时间，安排人工评估可行性。",
+            "reason": "商品到手价当期为 33.99 USD，高于参照值 25.99 USD。 核对经营变化和转化变化的时间顺序。",
+            "evidence_ids": [
+              "SIM0000001:12:price:primary"
+            ],
+            "ranking_factors": {
+              "business_impact": 3,
+              "evidence_reliability": 2,
+              "intervenability": 3,
+              "urgency": 2,
+              "execution_cost": 2,
+              "risk": 2
+            },
+            "rank_score": 13,
+            "ranking_reason": "模型建议顺序第 2，主要考虑业务影响、人工可干预性。优先安排运营能够直接复核的事项。当期相对评分为 业务影响 3/3，证据可用性 2/3，人工可干预性 3/3，紧急程度 2/3，实施成本 2/3，风险 2/3。",
+            "decisive_factors": [
+              "business_impact",
+              "intervenability"
+            ],
+            "tradeoff": "act_where_possible",
+            "rank": 2
+          }
+        ]
+      },
+      "rules_only": {
+        "passed": true,
+        "checks": {
+          "action_relevance": {
+            "passed": true,
+            "problems": []
+          },
+          "priority": {
+            "passed": true,
+            "problems": []
+          },
+          "decision_boundary": {
+            "passed": true,
+            "problems": []
+          }
+        },
+        "covered_dimensions": [
+          "price"
+        ],
+        "final_action_sources": {
+          "fallback": 1
+        },
+        "ordered_actions": [
+          {
+            "dimension": "price",
+            "intent": "verify_offer",
+            "source": "fallback",
+            "priority": "P1",
+            "title": "核对实际展示报价",
+            "detail": "抽查商品页和结算页的报价，确认适用范围。",
+            "reason": "商品到手价当期为 33.99 USD，高于参照值 25.99 USD。 复核异常观测能否在相同口径下重现。",
+            "evidence_ids": [
+              "SIM0000001:12:price:primary"
+            ],
+            "ranking_factors": {
+              "business_impact": 3,
+              "evidence_reliability": 3,
+              "intervenability": 3,
+              "urgency": 2,
+              "execution_cost": 1,
+              "risk": 1
+            },
+            "rank_score": 17,
+            "ranking_reason": "按核查规则排序。当期相对评分为 业务影响 3/3，证据可用性 3/3，人工可干预性 3/3，紧急程度 2/3，实施成本 1/3，风险 1/3。",
+            "fallback_reason": "no_verified_model_action",
+            "rank": 1
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "holdout-fulfillment-and-competitor",
+      "split": "holdout",
+      "scenario": "multi_factor",
+      "diagnosis_status": "partial",
+      "evidence_sufficiency": "supporting",
+      "priority_rationale": "可售覆盖明显下降直接影响承诺与成交，且运营可核查自有记录。先复核库存或履约，再核对竞品条件。评估竞争应对需要前置核对可比报价，以控制错误干预的成本和风险。",
+      "model_proposals": {
+        "submitted": 3,
+        "accepted": 2,
+        "rejected": 1,
+        "acceptance_rate": 0.6666666666666666,
+        "rejection_reasons": {
+          "unverified_intent": 1
+        }
+      },
+      "delivered": {
+        "passed": true,
+        "checks": {
+          "action_relevance": {
+            "passed": true,
+            "problems": []
+          },
+          "priority": {
+            "passed": true,
+            "problems": []
+          },
+          "decision_boundary": {
+            "passed": true,
+            "problems": []
+          }
+        },
+        "covered_dimensions": [
+          "competition",
+          "inventory"
+        ],
+        "final_action_sources": {
+          "llm": 2,
+          "fallback": 1
+        },
+        "ordered_actions": [
+          {
+            "dimension": "inventory",
+            "intent": "reconcile_stock",
+            "source": "llm",
+            "priority": "P1",
+            "title": "核对可售与履约记录",
+            "detail": "核查可售范围及库存记录，确认是否安排补货排查。",
+            "reason": "可售覆盖率当期为 61.5%，低于参照值 98.2%。 复核异常观测能否在相同口径下重现。",
+            "evidence_ids": [
+              "SIM0000049:12:inventory:sample1"
+            ],
+            "ranking_factors": {
+              "business_impact": 3,
+              "evidence_reliability": 2,
+              "intervenability": 3,
+              "urgency": 3,
+              "execution_cost": 1,
+              "risk": 1
+            },
+            "rank_score": 17,
+            "ranking_reason": "模型建议顺序第 1，主要考虑业务影响、紧急程度、人工可干预性。优先复核业务影响较大的观测。当期相对评分为 业务影响 3/3，证据可用性 2/3，人工可干预性 3/3，紧急程度 3/3，实施成本 1/3，风险 1/3。",
+            "decisive_factors": [
+              "business_impact",
+              "urgency",
+              "intervenability"
+            ],
+            "tradeoff": "prioritize_impact",
+            "rank": 1
+          },
+          {
+            "dimension": "competition",
+            "intent": "verify_competitor_offer",
+            "source": "llm",
+            "priority": "P1",
+            "title": "核实可比竞品报价",
+            "detail": "确认活动有效期、适用条件及竞品可比性。",
+            "reason": "可比竞品到手价当期为 18.52 USD，低于参照值 24.69 USD。 复核异常观测能否在相同口径下重现。",
+            "evidence_ids": [
+              "SIM0000049:12:competition:sample1"
+            ],
+            "ranking_factors": {
+              "business_impact": 2,
+              "evidence_reliability": 2,
+              "intervenability": 2,
+              "urgency": 2,
+              "execution_cost": 1,
+              "risk": 1
+            },
+            "rank_score": 12,
+            "ranking_reason": "模型建议顺序第 2，主要考虑业务影响、证据可用性。优先处理有可复核证据的观测。当期相对评分为 业务影响 2/3，证据可用性 2/3，人工可干预性 2/3，紧急程度 2/3，实施成本 1/3，风险 1/3。",
+            "decisive_factors": [
+              "business_impact",
+              "evidence_reliability"
+            ],
+            "tradeoff": "prioritize_evidence",
+            "rank": 2
+          },
+          {
+            "priority": "P2",
+            "source": "fallback",
+            "dimension": null,
+            "fallback_reason": "missing_evidence",
+            "title": "补齐待复核观测",
+            "evidence_ids": [],
+            "detail": "核查 商品口碑 的同期记录及参照窗口，安排复诊。",
+            "reason": "本次尚缺少能支持这项后续行动的明确归因证据。",
+            "rank": 3
+          }
+        ]
+      },
+      "rules_only": {
+        "passed": true,
+        "checks": {
+          "action_relevance": {
+            "passed": true,
+            "problems": []
+          },
+          "priority": {
+            "passed": true,
+            "problems": []
+          },
+          "decision_boundary": {
+            "passed": true,
+            "problems": []
+          }
+        },
+        "covered_dimensions": [
+          "competition",
+          "inventory"
+        ],
+        "final_action_sources": {
+          "fallback": 3
+        },
+        "ordered_actions": [
+          {
+            "dimension": "inventory",
+            "intent": "reconcile_stock",
+            "source": "fallback",
+            "priority": "P1",
+            "title": "核对可售与履约记录",
+            "detail": "核查可售范围及库存记录，确认是否安排补货排查。",
+            "reason": "可售覆盖率当期为 61.5%，低于参照值 98.2%。 复核异常观测能否在相同口径下重现。",
+            "evidence_ids": [
+              "SIM0000049:12:inventory:sample1"
+            ],
+            "ranking_factors": {
+              "business_impact": 3,
+              "evidence_reliability": 3,
+              "intervenability": 3,
+              "urgency": 3,
+              "execution_cost": 1,
+              "risk": 1
+            },
+            "rank_score": 19,
+            "ranking_reason": "按核查规则排序。当期相对评分为 业务影响 3/3，证据可用性 3/3，人工可干预性 3/3，紧急程度 3/3，实施成本 1/3，风险 1/3。",
+            "fallback_reason": "no_verified_model_action",
+            "rank": 1
+          },
+          {
+            "dimension": "competition",
+            "intent": "verify_competitor_offer",
+            "source": "fallback",
+            "priority": "P1",
+            "title": "核实可比竞品报价",
+            "detail": "确认活动有效期、适用条件及竞品可比性。",
+            "reason": "可比竞品到手价当期为 18.52 USD，低于参照值 24.69 USD。 复核异常观测能否在相同口径下重现。",
+            "evidence_ids": [
+              "SIM0000049:12:competition:sample1"
+            ],
+            "ranking_factors": {
+              "business_impact": 3,
+              "evidence_reliability": 3,
+              "intervenability": 3,
+              "urgency": 2,
+              "execution_cost": 1,
+              "risk": 1
+            },
+            "rank_score": 17,
+            "ranking_reason": "按核查规则排序。当期相对评分为 业务影响 3/3，证据可用性 3/3，人工可干预性 3/3，紧急程度 2/3，实施成本 1/3，风险 1/3。",
+            "fallback_reason": "no_verified_model_action",
+            "rank": 2
+          },
+          {
+            "priority": "P2",
+            "source": "fallback",
+            "dimension": null,
+            "fallback_reason": "missing_evidence",
+            "title": "补齐待复核观测",
+            "evidence_ids": [],
+            "detail": "核查 商品口碑 的同期记录及参照窗口，安排复诊。",
+            "reason": "本次尚缺少能支持这项后续行动的明确归因证据。",
+            "rank": 3
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "reg-missing-evidence",
+      "split": "regression",
+      "scenario": "insufficient_evidence",
+      "diagnosis_status": "insufficient",
+      "evidence_sufficiency": "insufficient",
+      "priority_rationale": "五类来源均不可比较，先安排补齐可比记录。补数及随访是可逆、低风险的运营核查。",
+      "model_proposals": {
+        "submitted": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "acceptance_rate": null,
+        "rejection_reasons": {}
+      },
+      "delivered": {
+        "passed": true,
+        "checks": {
+          "action_relevance": {
+            "passed": true,
+            "problems": []
+          },
+          "priority": {
+            "passed": true,
+            "problems": []
+          },
+          "decision_boundary": {
+            "passed": true,
+            "problems": []
+          }
+        },
+        "covered_dimensions": [],
+        "final_action_sources": {
+          "fallback": 1
+        },
+        "ordered_actions": [
+          {
+            "priority": "P1",
+            "source": "fallback",
+            "dimension": null,
+            "fallback_reason": "missing_evidence",
+            "title": "补齐待复核观测",
+            "evidence_ids": [],
+            "detail": "核查 价格与促销、商品内容变更、商品口碑、库存与履约、外部竞争环境 的同期记录及参照窗口，安排复诊。",
+            "reason": "本次尚缺少能支持这项后续行动的明确归因证据。",
+            "rank": 1
+          }
+        ]
+      },
+      "rules_only": {
+        "passed": true,
+        "checks": {
+          "action_relevance": {
+            "passed": true,
+            "problems": []
+          },
+          "priority": {
+            "passed": true,
+            "problems": []
+          },
+          "decision_boundary": {
+            "passed": true,
+            "problems": []
+          }
+        },
+        "covered_dimensions": [],
+        "final_action_sources": {
+          "fallback": 1
+        },
+        "ordered_actions": [
+          {
+            "priority": "P1",
+            "source": "fallback",
+            "dimension": null,
+            "fallback_reason": "missing_evidence",
+            "title": "补齐待复核观测",
+            "evidence_ids": [],
+            "detail": "核查 价格与促销、商品内容变更、商品口碑、库存与履约、外部竞争环境 的同期记录及参照窗口，安排复诊。",
+            "reason": "本次尚缺少能支持这项后续行动的明确归因证据。",
+            "rank": 1
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "reg-inventory-conflict",
+      "split": "regression",
+      "scenario": "evidence_conflict",
+      "diagnosis_status": "conflict",
+      "evidence_sufficiency": "conflicting",
+      "priority_rationale": "同日同口径库存来源给出相反信号，先对照两个来源以澄清采样口径。直接评估经营调整会放大误判与实施风险。",
+      "model_proposals": {
+        "submitted": 1,
+        "accepted": 1,
+        "rejected": 0,
+        "acceptance_rate": 1.0,
+        "rejection_reasons": {}
+      },
+      "delivered": {
+        "passed": true,
+        "checks": {
+          "action_relevance": {
+            "passed": true,
+            "problems": []
+          },
+          "priority": {
+            "passed": true,
+            "problems": []
+          },
+          "decision_boundary": {
+            "passed": true,
+            "problems": []
+          }
+        },
+        "covered_dimensions": [
+          "inventory"
+        ],
+        "final_action_sources": {
+          "llm": 1
+        },
+        "ordered_actions": [
+          {
+            "dimension": "inventory",
+            "intent": "verify_conflict",
+            "source": "llm",
+            "priority": "P1",
+            "title": "复核库存与履约来源冲突",
+            "detail": "对照两个来源的采样时间、覆盖范围和统计口径。",
+            "reason": "可售覆盖率当期为 58.0%，低于参照值 98.9%。 可售覆盖率当期为 99.1%，高于参照值 98.9%。 先厘清相同测量项的来源差异。",
+            "evidence_ids": [
+              "SIM0000004:12:inventory:primary",
+              "SIM0000004:12:inventory:checkout"
+            ],
+            "ranking_factors": {
+              "business_impact": 3,
+              "evidence_reliability": 1,
+              "intervenability": 3,
+              "urgency": 3,
+              "execution_cost": 1,
+              "risk": 2
+            },
+            "rank_score": 14,
+            "ranking_reason": "模型建议顺序第 1，主要考虑业务影响、紧急程度、证据可用性。优先处理有可复核证据的观测。当期相对评分为 业务影响 3/3，证据可用性 1/3，人工可干预性 3/3，紧急程度 3/3，实施成本 1/3，风险 2/3。",
+            "decisive_factors": [
+              "business_impact",
+              "urgency",
+              "evidence_reliability"
+            ],
+            "tradeoff": "prioritize_evidence",
+            "rank": 1
+          }
+        ]
+      },
+      "rules_only": {
+        "passed": true,
+        "checks": {
+          "action_relevance": {
+            "passed": true,
+            "problems": []
+          },
+          "priority": {
+            "passed": true,
+            "problems": []
+          },
+          "decision_boundary": {
+            "passed": true,
+            "problems": []
+          }
+        },
+        "covered_dimensions": [
+          "inventory"
+        ],
+        "final_action_sources": {
+          "fallback": 1
+        },
+        "ordered_actions": [
+          {
+            "dimension": "inventory",
+            "intent": "verify_conflict",
+            "source": "fallback",
+            "priority": "P1",
+            "title": "复核库存与履约来源冲突",
+            "detail": "对照两个来源的采样时间、覆盖范围和统计口径。",
+            "reason": "可售覆盖率当期为 58.0%，低于参照值 98.9%。 可售覆盖率当期为 99.1%，高于参照值 98.9%。 先厘清相同测量项的来源差异。",
+            "evidence_ids": [
+              "SIM0000004:12:inventory:primary",
+              "SIM0000004:12:inventory:checkout"
+            ],
+            "ranking_factors": {
+              "business_impact": 2,
+              "evidence_reliability": 2,
+              "intervenability": 3,
+              "urgency": 3,
+              "execution_cost": 1,
+              "risk": 1
+            },
+            "rank_score": 15,
+            "ranking_reason": "按核查规则排序。当期相对评分为 业务影响 2/3，证据可用性 2/3，人工可干预性 3/3，紧急程度 3/3，实施成本 1/3，风险 1/3。",
+            "fallback_reason": "no_verified_model_action",
+            "rank": 1
+          }
+        ]
+      }
+    }
+  ],
+  "measurement_notes": [
+    "范围为评分表中预先指定的四个主诊断，使用同一批可信证据比较两种建议 pipeline。",
+    "delivered 为实际交付的建议，其中可同时包含模型建议和规则兜底。规则对照禁用模型提案，并复用相同诊断的候选原因和待核查维度。",
+    "行动质量各维分母为适用案例数，此评分表三维均适用于全部四例。提案通过率分母为实际受理和拒绝的模型提案数，零提案为不适用。",
+    "建议来源统计单独列示。排序按预先记录的场景准则和建议列表位置评分。"
+  ],
+  "input_report_sha256": "5508dbc36d7377eed5218a0dcf19e112a4b14b984e3e446466da729af806b8b6",
+  "rubric_sha256": "5378955e2d811b779ba665a4bdef5d1412ae99baf09cdbd6d9729582150f337d"
+}

@@ -1,5 +1,39 @@
 # 双模型本地验收
 
+## 最终收尾人工验收
+
+最终测试在隔离端口 `18081`、隔离库 `data/final-local-verification.sqlite3` 上执行。通过 Windows 批处理启动并观察到 Chrome 自动打开。浏览器核查了两个上传控件、并排主图、主模型综合判断及七轮 Debug 的实际顺序，展开第 4 轮可见视觉 Prompt、原始输出、解析、校验和执行决定。读取与 JSON 下载逐项匹配，图片预览与输入哈希一致。跨站调试请求返回 `403`。关闭两开关后重启，100 个 ASIN、已有诊断和扫描仍可用，两个入口返回 `404`。验收实例已通过批处理停止。 [本地产品实测摘要](docs/eval/qwen4-max/final/local-product-verification.json)
+
+### 操作清单
+
+- [ ] **独立启动。** 在项目目录用已配置的 `.env`，开启 `VISION_ENABLED` 和 `LLM_DEBUG`，确认两项视觉 USD 费率。普通使用双击 `start.bat`。如果保留正在运行的工作台，使用下方隔离命令。确认终端显示 `qwen4-max`、`qwen3.8-flash` 和 Debug 开启，浏览器进入真实模型模式。
+- [ ] **有明显问题。** 在 **系统管理 → 独立图片对比** 用 `app/static/vision/mug-before.png` 和 `mug-obscured.png`。核对当前裁切和主体不完整描述，优化建议应聚焦完整构图。
+- [ ] **无明显问题。** 使用 `container-white.png` 和 `container-blue.png`。核对背景变化、主体仍清晰完整及“无需调整”。只选择一张图时，界面应要求补全。
+- [ ] **无法判断。** 历史图用 `container-white.png`，当前图可用本机验收目录中的 `data/debug/final-visual-joint/uncertain-current-placeholder.png`。画面只有加载占位标记，应明确无法判断、暂不提供优化建议。
+- [ ] **联合诊断与预算。** 在第 12 期打开 `SIM0000002` 的商品详情和手动诊断。若主模型选择视觉，确认图对来源、第 11/12 期、三个视觉字段和人工复核判断。若工具额度优先用在经营调查，确认 Trace 有预算跳过原因和已完成维度。查看本次已捕获的双模型阳性路径，可用下面的隔离库打开 `/#agent/1`。
+- [ ] **证据和行动。** 在 **决策辅助** 核对行动引用、顺序、模型与规则标识及人工复核。口碑等运行时失败仍应保留为缺口。视觉描述只用于复核主图，经营归因仍需可比经营证据。
+- [ ] **Debug 与导出。** 展开主模型和视觉模型各一轮，核对完整文字提示、主图来源、原始输出、解析、校验、执行和计量。点击 **导出 JSON**，检查最终报告及逐轮数据。导出中的图像为来源和预览引用。
+- [ ] **关闭与恢复。** 运行 `stop.bat`。将 `VISION_ENABLED`、`LLM_DEBUG` 设为 false 后重启，确认诊断历史和商品池仍可用，视觉工具和完整调试入口关闭。
+
+以下命令在 PowerShell 中使用最终验收库及原有服务端点。已有验收库保留过往记录，若要手动创建新记录可另指定库名。
+
+```powershell
+Set-Location 'E:\project\amazon-cvr-agent'
+$env:CVR_LOCAL_PORT = '18081'
+$env:CVR_LOCAL_DB = 'data/final-local-verification.sqlite3'
+$env:VISION_ENABLED = 'true'
+$env:VISION_INPUT_USD_PER_MILLION = '0.12'
+$env:VISION_OUTPUT_USD_PER_MILLION = '0.39'
+$env:LLM_DEBUG = 'true'
+.\start.bat
+# 验收完毕，在同一个 PowerShell 窗口执行
+.\stop.bat
+```
+
+真实工作台运行的完整交互记录保存在 `data/debug/2686d30f7364b2970220f0a0/1.json`，独立对比的记录同目录可查。三组开关配对的完整本机记录保存在 `data/debug/final-visual-joint/`。远端归档保留脱敏的结果、用量与过程统计。若视觉调查因共享预算跳过，需按 [Issue #10](https://github.com/Elaine258/amazon-cvr-agent/issues/10) 区分未调用与模型判断。 [最终质量与成本对照](VERIFICATION.md#最终版本回归)
+
+## 双模型初验记录
+
 2026-12-10，北京时间。验收基线为 `303a6f75c7140436ee39a65f833215167001dd03`。测试使用模拟经营数据、原创主图和真实百炼北京地域 API。隔离实例使用 `18080` 和 `data/dual-model-verification.sqlite3`，保留已有 `.env`、数据库和原有服务。
 
 ## 本地启动和操作

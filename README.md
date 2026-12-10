@@ -168,11 +168,13 @@ python -B -X utf8 -m app.evaluation --mode llm --split holdout --output data/eva
 
 ## Status and limitations
 
-- The alpha baseline includes offline verification of the monitoring and diagnosis workflow. The first-round findings require issue-level acceptance before closure.
+The final verification passed **93/93** automated tests, **19/19** original live-model cases, and **2/2** supplemental cases. Delivered recommendations and the rules-only replay each passed **4/4** in the independent Decision Eval. The Windows workbench, image comparison, debug export, and manual decision flow are ready for hands-on acceptance. Vision shares the existing diagnosis budget and can consume one tool slot or be skipped when operating investigations take priority. [Manual acceptance checklist](LOCAL_VERIFICATION.md#最终收尾人工验收) · [Quality and usage results](VERIFICATION.md#最终版本回归)
+
+- The alpha tag preserves the initial offline baseline. The current branch includes the final regression results and a manual acceptance checklist.
 - The workbench is a local, single-instance application. It uses simulated data and has no Amazon or marketplace account integration. Period advancement is initiated by the operator.
 - The available dimensions and stop criteria depend on the scope and completeness of the simulated sources. Cases can end with partial results, conflicts, or insufficient evidence.
 - Recovery decisions depend on the frozen statistical threshold. Older databases can require reconstruction of simulated monitoring snapshots, which the workbench marks as reconstructed.
-- Live model planning, recommendation quality, and provider cost have not completed acceptance. The interface and sample traces use simulated data, and the published fixture results measure reproducibility and contract behavior.
+- Live model evaluation uses simulated operating data. Product usability and applicability to live operations still require human acceptance. The fixture results document reproducible workflows and contracts.
 
 ## Version policy and issue workflow
 

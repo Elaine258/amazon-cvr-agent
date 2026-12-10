@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Finalized the stop contract so the engine derives deferral proofs from trusted preflight records. The real `holdout-fulfillment-and-competitor` retest passed, and the original live suite passed 19/19 with both frozen supplements passing. [Final Eval archive](docs/eval/qwen4-max/final/) · [Verification](VERIFICATION.md#最终版本回归)
+- Matched the primary model's visual assessment to the observed finding. Preserved explicit uncertainty and neutral handling of images with no clear problem. Live paired and workbench checks covered the three outcomes and exposed competition for existing tool slots. [Local acceptance](LOCAL_VERIFICATION.md#最终收尾人工验收) · [Issue #10](https://github.com/Elaine258/amazon-cvr-agent/issues/10)
+- Repeated the frozen Decision Eval and all automated tests. Delivered recommendations and the rules-only replay each passed 4/4. Automated tests passed 93/93. The candidate build is available for manual product acceptance. [Decision Eval](docs/eval/qwen4-max/final/decision-eval-qwen4-max-final.json)
+
 - Archived the December 9, 2026 `qwen4-max` live interface probe, calibration Eval report, and Agent Trace. The probe passed, and all four calibration cases passed with 15 live model calls. [Calibration archive](docs/eval/qwen4-max/calibration/) · [Verification results](VERIFICATION.md#qwen4-max-真实模型校准归档)
 - Ran the remaining live cases with the existing non-thinking `qwen4-max` configuration. Regression passed 5/9 and holdout passed 1/6. Including calibration, the baseline passed 10/19, with 53 model attempts and 43 parsed responses. Eight failed cases involved decision-response parsing and one reached the time limit. [Full baseline](VERIFICATION.md#qwen4-max-完整真实模型-eval-基线) · [Regression archive](docs/eval/qwen4-max/regression/) · [Holdout archive](docs/eval/qwen4-max/holdout/)
 - Archived per-case scoring, action validation and fallbacks, investigation and stop events, known token usage, accounted USD cost, and elapsed time. All 42 automated tests passed. Final acceptance remains open. [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5)
