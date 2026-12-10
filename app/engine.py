@@ -182,6 +182,36 @@ _QWEN_AGENT_FORMAT = {
     },
 }
 _QWEN_AGENT_FORMAT_BYTES = len(json.dumps(_QWEN_AGENT_FORMAT).encode("utf-8"))
+_VISUAL_REVIEW = {
+    "review_main_image": "当前主图有值得人工复核的可见问题。",
+    "no_obvious_issue": "当前主图无明显视觉问题，继续依据经营证据判断。",
+    "uncertain": "视觉观察尚不能明确判断，必要时人工复核原图。",
+}
+_VISION_AGENT_FORMAT = {
+    **_QWEN_AGENT_FORMAT,
+    "json_schema": {
+        **_QWEN_AGENT_FORMAT["json_schema"],
+        "schema": {
+            **_QWEN_AGENT_FORMAT["json_schema"]["schema"],
+            "properties": {
+                **_QWEN_AGENT_FORMAT["json_schema"]["schema"]["properties"],
+                "visual_review": {"type": "string", "enum": list(_VISUAL_REVIEW)},
+            },
+        },
+    },
+}
+_VISION_AGENT_FORMAT_BYTES = len(json.dumps(_VISION_AGENT_FORMAT).encode("utf-8"))
+_VISION_INSTRUCTIONS = (
+    "\n商品内容调查仍用 dimension=content。先查询经营变更记录。看到 vision.available 为 true 后，"
+    "只有需要核实主图可见变化或商品主体时，才可额外请求 "
+    '{"decision":"investigate","dimension":"content","basis":"compare_main_images"}。'
+    "有潜在重要变化就尽早决定是否查图，以免用尽预算；相同图片或已有充分解释时可跳过。"
+    "图片对比与其他工具共享预算。若收到 vision.observation，请将它作为辅助信息，并在 finish 时用 "
+    "visual_review=review_main_image|no_obvious_issue|uncertain 记录判断。"
+    "仅明确的主体可见问题可建议人工复核；背景等普通差异不是主体问题。"
+    "视觉描述不可写入 claims、不可代替经营 evidence，也不可用来认定 CVR 因果关系。"
+    "若视觉不可用，继续使用现有经营证据。"
+)
 _QWEN_COMPACT_OUTPUT = (
     "\n输出紧凑的单行 JSON，不要缩进、Markdown 或额外字段。candidates 中每个维度只出现一次，"
     "同一候选的 claims 中每个 evidence_id 只出现一次。保留所有相关证据引用以及必需的 claims 字段、"
@@ -255,7 +285,7 @@ def _shape_error(item, path, fields):
     return None
 
 
-def _agent_schema_error(decision):
+def _agent_schema_error(decision, *, vision_enabled=False):
     kind = decision.get("decision")
     if kind == "investigate":
         return _shape_error(decision, "$", {"dimension": (str,)})
@@ -281,6 +311,10 @@ def _agent_schema_error(decision):
             return error
     if "partial" in decision and type(decision["partial"]) is not bool:
         return "$.partial"
+    if vision_enabled and "visual_review" in decision:
+        visual_review = decision["visual_review"]
+        if not isinstance(visual_review, str) or visual_review not in _VISUAL_REVIEW:
+            return "$.visual_review"
     if "stop" in decision:
         error = _shape_error(decision["stop"], "$.stop", {"deferred": (list,)})
         if error:
@@ -332,6 +366,8 @@ class CompatibleModel:
         messages = self.messages(state)
         if self.name == "qwen4-max":
             messages[0]["content"] += _QWEN_COMPACT_OUTPUT
+        if "vision" in state:
+            messages[0]["content"] += _VISION_INSTRUCTIONS
         return messages
 
     def quote(self, state: dict, max_output_tokens: int) -> Quote:
@@ -339,7 +375,8 @@ class CompatibleModel:
         if self.name != "qwen4-max":
             return quote
         # Reserve the UTF-8 schema bytes conservatively in case the provider meters them as input.
-        return Quote(quote.input_bound + _QWEN_AGENT_FORMAT_BYTES, quote.output_bound,
+        schema_bytes = _VISION_AGENT_FORMAT_BYTES if "vision" in state else _QWEN_AGENT_FORMAT_BYTES
+        return Quote(quote.input_bound + schema_bytes, quote.output_bound,
                      quote.input_rate, quote.output_rate)
 
     def quote_messages(self, messages: list[dict], max_output_tokens: int) -> Quote:
@@ -348,17 +385,23 @@ class CompatibleModel:
                                 for message in messages)
         return Quote(input_bound, max_output_tokens, self._input_rate, self._output_rate)
 
-    def complete(self, state: dict, max_output_tokens: int, timeout: float) -> ModelReply:
-        return self._complete_messages(self._agent_messages(state), max_output_tokens, timeout, agent_decision=True)
+    def complete(self, state: dict, max_output_tokens: int, timeout: float, *, debug=None) -> ModelReply:
+        return self._complete_messages(self._agent_messages(state), max_output_tokens, timeout,
+                                       agent_decision=True, vision_enabled="vision" in state, debug=debug)
 
-    def complete_messages(self, messages: list[dict], max_output_tokens: int, timeout: float) -> ModelReply:
-        return self._complete_messages(messages, max_output_tokens, timeout, agent_decision=False)
+    def complete_messages(self, messages: list[dict], max_output_tokens: int, timeout: float, *,
+                          debug=None, debug_messages=None) -> ModelReply:
+        return self._complete_messages(messages, max_output_tokens, timeout, agent_decision=False,
+                                       debug=debug, debug_messages=debug_messages)
 
     def _complete_messages(self, messages: list[dict], max_output_tokens: int, timeout: float, *,
-                           agent_decision: bool) -> ModelReply:
+                           agent_decision: bool, vision_enabled=False, debug=None, debug_messages=None) -> ModelReply:
         started = time.monotonic()
+        if debug is not None:
+            debug["messages"] = messages if debug_messages is None else debug_messages
         compact_output = agent_decision and self.name == "qwen4-max"
-        response_format = _QWEN_AGENT_FORMAT if compact_output else {"type": "json_object"}
+        response_format = ({"type": "json_object"} if not compact_output else
+                           _VISION_AGENT_FORMAT if vision_enabled else _QWEN_AGENT_FORMAT)
         metadata = {"request_model": self._reply_identifier(self.name, self._private_values), "response_model": None,
                     "finish_reason": None, "content_length": None, "max_completion_tokens": max_output_tokens,
                     "response_format": response_format["type"], "compact_output": compact_output, "input_tokens": None,
@@ -432,6 +475,8 @@ class CompatibleModel:
                 value = usage.get(provider_field)
                 metadata[field] = value if type(value) is int and value >= 0 else None
         content = message.get("content") if isinstance(message, dict) else None
+        if debug is not None and isinstance(content, str):
+            debug.update(raw_response=content, raw_response_kind="assistant_content")
         metadata["content_length"] = len(content) if isinstance(content, str) else None
         preview = content if isinstance(content, str) else data[:180].decode("utf-8", errors="replace")
         if finish_reason == "length":
@@ -467,7 +512,10 @@ class CompatibleModel:
                           json_error_detail=str(error)) from None
         except (ValueError, RecursionError):
             raise failure("json_syntax", "模型 content 超过 JSON 解析限制。", status=200, preview=content) from None
-        schema_path = "$" if not isinstance(decision, dict) else _agent_schema_error(decision) if agent_decision else None
+        if debug is not None:
+            debug["parsed_response"] = decision
+        schema_path = ("$" if not isinstance(decision, dict) else
+                       _agent_schema_error(decision, vision_enabled=vision_enabled) if agent_decision else None)
         if schema_path is not None:
             raise failure("json_schema", "模型 JSON 未满足响应结构要求。", status=200, preview=content,
                           schema_path=schema_path)
@@ -889,7 +937,83 @@ def suggested_actions(anomaly, candidates, unverified, proposed, mode):
                      "fallback": sum(item["source"] == "fallback" for item in actions)}
 
 
-def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *, on_event=None) -> dict:
+def model_totals(model):
+    return {"model": model.name, "calls": 0, "input_tokens": 0, "output_tokens": 0, "total_tokens": 0,
+            "cost_usd": 0.0, "elapsed_seconds": 0.0}
+
+
+def add_model_usage(totals, measurement, charged):
+    totals["calls"] += 1
+    for field in ("input_tokens", "output_tokens", "total_tokens"):
+        value = measurement.get(field)
+        totals[field] += value if type(value) is int and value >= 0 else 0
+    totals["cost_usd"] = round(totals["cost_usd"] + float(charged), 12)
+    totals["elapsed_seconds"] = round(totals["elapsed_seconds"] + measurement["request_elapsed_seconds"], 4)
+
+
+def perform_vision(tool, pair, quote, deadline, call, emit, output_limit, *, debug=None, images=None):
+    stage = "main_image_comparison"
+    metadata = pair.public()
+    if images is None:
+        images = [metadata[key] for key in ("historical", "current") if metadata[key] is not None]
+    emit("model_request", "请求视觉模型比较历史与当期主图。", call=call, stage=stage,
+         request_model=tool.name, max_completion_tokens=output_limit, reserved_usd=float(quote.total), retry_of=None)
+    entry = debug.start_round(call, stage, None, model=tool.name, purpose="main_image_comparison",
+                              images=images) if debug is not None else None
+    transport_debug = {} if entry is not None else None
+    started = time.monotonic()
+    response = error = None
+    try:
+        response = run_before(deadline, lambda remaining: tool.compare(
+            pair, output_limit, min(remaining, tool.timeout), debug=transport_debug,
+        ))
+    except DeadlineExceeded:
+        error = ModelError("视觉模型达到时间上限。", kind="request_timeout", retryable=False)
+    except ModelError as exc:
+        error = exc
+    except Exception:
+        error = ModelError("视觉模型调用未完成。", kind="model_protocol", retryable=False)
+    if response is None and error is None:
+        error = ModelError("视觉模型未返回可用响应。", kind="model_protocol", retryable=False)
+    measured = (error.metadata if error else response.metadata) or {}
+    measurement = {"request_model": tool.name, "response_model": None, "finish_reason": None,
+                   "input_tokens": None, "output_tokens": None, "total_tokens": None,
+                   **measured, "request_elapsed_seconds": round(time.monotonic() - started, 4)}
+    if response is not None:
+        measurement.update(response_model=response.model, finish_reason=response.finish_reason,
+                           input_tokens=response.input_tokens, output_tokens=response.output_tokens,
+                           total_tokens=response.total_tokens)
+    read, written = (measurement[key] for key in ("input_tokens", "output_tokens"))
+    reported = all(type(value) is int and value >= 0 for value in (read, written))
+    provider_cost = quote.cost(read, written) if reported else None
+    overage = reported and (written > quote.output_bound or read > quote.input_bound)
+    charged = provider_cost if reported and not overage else quote.total
+    if overage:
+        error = ModelError("视觉服务计量超出本次请求预留。", kind="model_protocol", retryable=False)
+    observation = response.decision if response is not None and error is None else None
+    if error:
+        emit("model_error", str(error), call=call, stage=stage, retry_of=None, error_type=error.kind,
+             retryable=False, http_status=error.http_status, **measurement)
+    else:
+        emit("model_response", "视觉 JSON 已通过三个字段的结构校验。", call=call, stage=stage, **measurement)
+    outcome = {"status": "completed" if observation else "unavailable", "model": tool.name,
+               "reason": str(error) if error else None, "reason_code": error.kind if error else None,
+               "images": {"historical": metadata["historical"], "current": metadata["current"]},
+               "observation": observation, "review": None}
+    emit("vision_result" if observation else "vision_unavailable",
+         "已保存辅助视觉观察。" if observation else outcome["reason"], call=call,
+         dimension="content", **outcome)
+    measurement.update(accounted_cost_usd=float(charged), usage_source="provider_reported" if reported and not overage
+                       else "reservation", provider_reported_call_cost_usd=float(provider_cost) if overage else None)
+    if entry is not None:
+        entry.update(transport_debug.copy())
+        entry["usage"] = measurement
+        entry["executed_decision"] = {"decision": "compare_main_images", "status": outcome["status"]}
+    return outcome, measurement, charged
+
+
+def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *, on_event=None, debug=None,
+             vision=None) -> dict:
     start = time.monotonic()
     deadline = start + float(nonnegative_decimal(budget.get("max_seconds", 30)))
     model_limit = max(0, int(budget.get("max_model_calls", 7)))
@@ -902,6 +1026,8 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
     provider_overage = None
     retry_of = None
     queried, failures, evidence, trace = [], [], [], []
+    model_usage = {"primary": model_totals(model), "vision": model_totals(vision)} if vision else None
+    visual_pair = visual_result = None
     historical = prior_hypotheses(previous)
     diagnosis_scope = "exploratory" if anomaly.get("status") == "normal" else "anomaly"
     as_of = observed_date(anomaly["date"]) if isinstance(anomaly.get("date"), str) else None
@@ -942,13 +1068,32 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
             if retry_of is not None:
                 emit("model_retry_skipped", stop_reason, retry_of=retry_of, reason="deadline")
             break
-        available = [dimension for dimension in eligible_dimensions if dimension not in queried] if len(queried) < tool_limit else []
+        visual_calls = model_usage["vision"]["calls"] if model_usage else 0
+        tools_used = len(queried) + visual_calls
+        available = [dimension for dimension in eligible_dimensions if dimension not in queried] if tools_used < tool_limit else []
         stage = "synthesis" if not available else "followup" if queried else "initial_plan"
         state = {"anomaly": current, "prior_hypotheses": historical, "queried": queried.copy(),
                  "evidence": evidence.copy(), "available_dimensions": available,
                  "remaining_model_calls": model_limit - calls - 1, "preflight": preflight,
                  "stop_feedback": stop_validation,
                  "action_options": {key: option[0] or "mixed" for key, option in ACTION_OPTIONS.items()}}
+        visual_quote = None
+        if vision:
+            state["vision"] = {"available": False, "status": "requires_content"}
+            if visual_result:
+                visual_status = visual_result["status"]
+                if visual_status == "available":
+                    limit = min(output_limit, vision.max_output_tokens)
+                    visual_quote = vision.quote(visual_pair, limit)
+                    if (tools_used >= tool_limit or calls + 3 > model_limit or
+                            cost + visual_quote.total > cost_limit or time.monotonic() + 2 >= deadline):
+                        visual_status = "unavailable"
+                        visual_result.update(status=visual_status, reason_code="budget",
+                                             reason="剩余诊断预算不足以安排视觉调用和后续主模型综合。")
+                        emit("vision_unavailable", visual_result["reason"], dimension="content", **visual_result)
+                state["vision"] = {"available": visual_status == "available", "status": visual_status,
+                                   "changed": visual_result.get("changed"), "reason": visual_result["reason"],
+                                   "observation": visual_result["observation"]}
         quote = model.quote(state, output_limit)
         if cost + quote.total > cost_limit:
             stop_reason = "下一次模型请求的费用预留超过诊断预算。"
@@ -963,16 +1108,26 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
             emit("model_retry", "在剩余预算内重试同一调查阶段。", call=calls, retry_of=retry_of, stage=stage)
         emit("model_request", "请求 Agent 更新调查计划。", call=calls, reserved_usd=float(quote.total),
              request_model=request_model, max_completion_tokens=output_limit, stage=stage, retry_of=retry_of)
+        debug_entry = debug.start_round(calls, stage, retry_of, model=request_model,
+                                        purpose="agent_investigation") if debug is not None else None
+        transport_debug = {} if debug_entry is not None else None
         attempt_start = time.monotonic()
         reply = error = None
         try:
-            reply = run_before(deadline, lambda remaining: model.complete(state, output_limit, remaining))
+            if transport_debug is None:
+                reply = run_before(deadline, lambda remaining: model.complete(state, output_limit, remaining))
+            else:
+                reply = run_before(deadline, lambda remaining: model.complete(state, output_limit, remaining,
+                                                                              debug=transport_debug))
         except DeadlineExceeded:
             error = ModelError("模型调用达到诊断时间上限。", kind="request_timeout", retryable=False)
         except ModelError as exc:
             error = exc
         except Exception:
             error = ModelError("模型调用出现未分类的协议异常。", kind="model_protocol", retryable=False)
+        if debug_entry is not None:
+            # A network worker can finish after the deadline. Keep only what this attempt observed.
+            debug_entry.update(transport_debug.copy())
 
         meta = error.metadata if error is not None else (reply.metadata if isinstance(reply, ModelReply) else None)
         measurement = {"request_model": request_model, "response_model": None, "finish_reason": None,
@@ -986,13 +1141,19 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
         read, written = (measurement[key] for key in ("input_tokens", "output_tokens"))
         reported = all(type(value) is int and value >= 0 for value in (read, written))
         overage = reported and (read > quote.input_bound or written > quote.output_bound)
+        charged = quote.cost(read, written) if reported and not overage else quote.total
         if reported:
             input_tokens += read
             output_tokens += written
-            cost += quote.total if overage else quote.cost(read, written)
         else:
             missing_usage = True
-            cost += quote.total
+        cost += charged
+        if model_usage:
+            add_model_usage(model_usage["primary"], measurement, charged)
+        if debug_entry is not None:
+            debug_entry["usage"] = {**measurement,
+                                    "accounted_cost_usd": float(charged),
+                                    "usage_source": "provider_reported" if reported and not overage else "reservation"}
         if overage:
             provider_overage = float(quote.cost(read, written))
         if error is not None:
@@ -1030,10 +1191,45 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
             emit("model_response", "收到通过结构校验的模型响应。", call=calls, stage=stage,
                  model=measurement["response_model"], **measurement)
         decision = reply.decision if isinstance(reply, ModelReply) and isinstance(reply.decision, dict) else {}
+        if (vision and decision.get("decision") == "investigate" and decision.get("dimension") == "content"
+                and decision.get("basis") == "compare_main_images"):
+            if not state["vision"]["available"]:
+                emit("vision_unavailable", "未执行图片对比。先调查商品内容并确认图片与预算可用。",
+                     call=calls, dimension="content", reason_code="not_available")
+                continue
+            # Reserve a subsequent primary-model decision and leave time for synthesis.
+            followup_quote = model.quote(state, output_limit)
+            visual_deadline = min(deadline - 2, time.monotonic() + vision.timeout)
+            if (cost + visual_quote.total + followup_quote.total > cost_limit or
+                    time.monotonic() >= visual_deadline):
+                visual_result.update(status="unavailable", reason_code="budget", reason="预算不足，已跳过视觉调用。")
+                emit("vision_unavailable", visual_result["reason"], call=calls, dimension="content", **visual_result)
+                continue
+            emit("vision_requested", "主模型请求比较商品内容维度的新旧主图。", call=calls, dimension="content")
+            if debug_entry is not None:
+                debug_entry["executed_decision"] = {"decision": "request_main_image_comparison", "dimension": "content"}
+            calls += 1
+            reserved_cost += visual_quote.total
+            visual_result, visual_meter, visual_cost = perform_vision(
+                vision, visual_pair, visual_quote, visual_deadline, calls, emit,
+                min(output_limit, vision.max_output_tokens), debug=debug,
+            )
+            add_model_usage(model_usage["vision"], visual_meter, visual_cost)
+            cost += visual_cost
+            if all(type(visual_meter[name]) is int for name in ("input_tokens", "output_tokens")):
+                input_tokens += visual_meter["input_tokens"]
+                output_tokens += visual_meter["output_tokens"]
+            else:
+                missing_usage = True
+            if visual_meter["provider_reported_call_cost_usd"] is not None:
+                provider_overage = visual_meter["provider_reported_call_cost_usd"]
+                status, stop_reason = "partial", "视觉服务计量超出预留，已保存已有经营证据并停止模型调用。"
+                break
+            continue
         if (decision.get("decision") == "finish" and isinstance(decision.get("candidates"), list)
                 and isinstance(decision.get("open_questions"), list)):
             stop_validation = validate_stop(queried, failures, confirmed_deferrals,
-                                            budget_blocked=len(queried) >= tool_limit or calls >= model_limit)
+                                            budget_blocked=tools_used >= tool_limit or calls >= model_limit)
             if stop_validation["state"] == "rejected":
                 rejected_stops += 1
                 emit("stop_rejected", "仍有未调查维度缺少可验证的延期理由，要求 Agent 继续规划。", **stop_validation)
@@ -1064,6 +1260,8 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
         emit("tool_call", f"查询{DIMENSIONS[dimension]}。", dimension=dimension)
         try:
             records = run_before(deadline, lambda remaining: fetch(dimension))
+            if debug_entry is not None:
+                debug_entry["tool_evidence"] = {"dimension": dimension, "records": records}
             normalized = normalize_evidence(records, dimension, {item["id"] for item in evidence}, as_of)
         except DeadlineExceeded:
             failures.append(dimension)
@@ -1077,6 +1275,15 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
         evidence.extend(normalized)
         emit("tool_result", f"获取 {len(normalized)} 条{DIMENSIONS[dimension]}观测。",
              dimension=dimension, evidence_ids=[item["id"] for item in normalized], evidence=normalized)
+        if vision and dimension == "content":
+            visual_pair = vision.pair(anomaly["asin"], anomaly["cycle"])
+            images = visual_pair.public()
+            visual_result = {"status": "available" if images["status"] == "available" else "unavailable",
+                             "reason": images["reason"], "reason_code": None if images["status"] == "available" else images["status"],
+                             "changed": images["changed"], "model": vision.name, "observation": None, "review": None,
+                             "images": {"historical": images["historical"], "current": images["current"]}}
+            emit("vision_availability" if visual_result["status"] == "available" else "vision_unavailable",
+                 "已检查同商品的新旧主图可用性。", dimension="content", **visual_result)
 
     if final is None and calls == model_limit and model_issue and not dispatch_blocked and not queried:
         status = "failed"
@@ -1135,6 +1342,22 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
          model_partial_hint=model_partial_hint if type(model_partial_hint) is bool else None)
     actions, action_validation = suggested_actions(anomaly, candidates, unverified, (final or {}).get("actions"), model.mode)
     emit("action_validation", "已核验行动建议及证据引用。", mode=model.mode, **action_validation)
+    if vision:
+        if visual_result is None:
+            visual_result = {"status": "not_requested", "reason": "本次诊断未获取商品内容调查结果。",
+                             "model": vision.name, "images": {"historical": None, "current": None},
+                             "observation": None, "review": None}
+        elif visual_result["status"] == "available":
+            visual_result.update(status="not_requested", reason="主模型本次未请求图片对比。")
+        if visual_result["status"] == "completed":
+            review = (final or {}).get("visual_review")
+            issues = visual_result["observation"]["visual_issues"]
+            if review == "review_main_image" and ("无明显视觉问题" in issues or "无法判断" in issues):
+                emit("vision_review_rejected", "复核建议与视觉问题描述不一致。", dimension="content", assessment=review)
+            elif isinstance(review, str) and review in _VISUAL_REVIEW:
+                visual_result["review"] = {"assessment": review, "label": _VISUAL_REVIEW[review]}
+                emit("vision_review", "已记录主模型对辅助视觉观察的综合判断。", dimension="content",
+                     **visual_result["review"])
     emit("finish", stop_reason, status=status, candidate_count=len(candidates), revisions=revisions,
          stop_state=stop_validation["state"])
     return {
@@ -1147,8 +1370,11 @@ def diagnose(anomaly: dict, previous: list[dict], fetch, model, budget: dict, *,
         "stop_reason": stop_reason, "model_mode": model.mode, "trace": trace,
         "limitations": ["证据来自动态模拟经营数据。", "观察性证据只用于比较待验证的候选原因。",
                         "历史判断用于规划复诊，归因仍需当前周期观测。"],
-        "usage": {"model_calls": calls, "tool_calls": len(queried), "elapsed_seconds": round(time.monotonic() - start, 4),
+        **({"visual": visual_result} if vision else {}),
+        "usage": {"model_calls": calls, "tool_calls": len(queried) + (model_usage["vision"]["calls"] if model_usage else 0),
+                  "elapsed_seconds": round(time.monotonic() - start, 4),
                   "cost_usd": float(cost), "reserved_cost_usd": float(reserved_cost),
                   "input_tokens": input_tokens, "output_tokens": output_tokens,
-                  "missing_provider_usage": missing_usage, "provider_reported_call_cost_usd": provider_overage},
+                  "missing_provider_usage": missing_usage, "provider_reported_call_cost_usd": provider_overage,
+                  **({"models": model_usage} if model_usage else {})},
     }

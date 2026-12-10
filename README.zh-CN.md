@@ -91,7 +91,11 @@ CHANGELOG.md              版本变更记录
 
 ## 安装与启动
 
-需要 Python 3.12。运行时只使用标准库。克隆仓库或解压源码包后，在项目目录执行以下命令。
+需要 Python 3.12 或更高版本，运行时只使用标准库。
+
+**Windows 一键启停**。保留已配置的 `.env`，双击 [start.bat](start.bat)。控制台显示主模型、视觉模型和 Debug 状态，在 `http://127.0.0.1:8080/` 就绪后打开默认浏览器。端口已被占用时，脚本会说明原因。启动失败的窗口会保留，服务端错误可在 `data/local-launch.log` 查看。双击 [stop.bat](stop.bat) 时，已启动的项目服务会等待正在执行的任务并关闭。
+
+**手动启动**。在项目目录执行以下命令。
 
 ```sh
 python -B -X utf8 -m app.server --port 0
@@ -116,11 +120,24 @@ python -B -X utf8 -m app.server --port 0 --db data/replay.sqlite3 --seed 42 --in
 | `LLM_MODEL` | 服务端模型 ID。 |
 | `LLM_API_KEY` | 模型服务的 Bearer 凭据。 |
 | `LLM_ENABLE_THINKING` | 填 `true` 或 `false` 时发送给模型服务。`qwen4-max` 校准使用 `false`，留空时省略此参数。 |
+| `LLM_DEBUG` | 默认 `false`。`true` 在真实模型诊断完成后保存本地逐轮调试记录。修改后重启服务。 |
 | `LLM_INPUT_USD_PER_MILLION`、`LLM_OUTPUT_USD_PER_MILLION` | 每百万输入与输出 token 的美元费率。两项均需填写，费率为零可显式填 `0`。 |
 
-进程环境变量优先于 `.env`。端点须接受 Bearer 认证、`max_completion_tokens` 和 `response_format` 的 `json_object` 类型，并以 JSON 字符串返回 `choices[0].message.content`。`llm` 模式的配置缺失及服务错误会在工作台中标出。
+进程环境变量优先于 `.env`。端点须接受 Bearer 认证和 `max_completion_tokens`，并以 JSON 字符串返回 `choices[0].message.content`。Qwen4-Max 诊断使用严格 JSON Schema，视觉比较使用 JSON Object 并在本地校验三个字段。
 
 每次诊断默认最多调用 5 个工具、7 次模型，时长 30 秒，费用估计上限为 0.10 美元。自动和人工诊断共享周期限制。估算使用配置的服务费率和预留的输入输出 token 上界，实际费用取决于提供方账单。已到达服务端的请求可能在本地超时后继续处理。
+
+### 查看真实模型调试记录
+
+在现有 `.env` 中设置 `LLM_DEBUG=true`，重启服务并发起新诊断。完成后，在 **Agent 诊断中心** 选择对应诊断，打开 **LLM 调试 → 展开逐轮调试记录**。每轮展示系统和用户提示、原始模型输出、解析结果、校验与拒绝原因、实际执行决策、原始工具结果和费用等计量。最终用户报告独立展示，点击 **导出 JSON** 可保存完整调试记录。
+
+调试记录保存在已由 Git 忽略的 `data/debug/` 中，写入前会脱敏，实际认证头不会采集，模型请求次数沿用诊断本身的调用。只有开启期间新完成的真实模型诊断才会生成记录。设回 `LLM_DEBUG=false` 并重启会隐藏入口并停用读取接口，本地已有文件仍保留。费用为按配置单价计算的记账估算。
+
+### 可选主图对比
+
+在现有 `.env` 中设置 `VISION_ENABLED=true`、`VISION_MODEL=qwen3.8-flash` 及两项 `VISION_*_USD_PER_MILLION`，按 [配置模板](.env.example) 保留或覆盖视觉超时和输出上限。视觉端点和 Key 留空时复用现有 LLM 配置，独立视觉端点需要显式视觉 Key。视觉默认关闭。
+
+在 **系统管理 → 独立图片对比** 选择同一商品的历史主图和当前主图，支持单张不超过 2 MiB 的 PNG/JPEG。两图合并为一次视觉请求。商品详情和诊断报告可展示模拟图对、周期、视觉观察及主 Agent 的人工复核判断。在经营诊断中，视觉工具由主模型在内容维度内自主选用，每次诊断至多调用一次，计入原有诊断总预算。调试开启时可查看两种模型的实际输入、结果和图像预览，并复制文字或导出 JSON。 [本地实测记录](LOCAL_VERIFICATION.md)
 
 ## 测试与 Eval
 

@@ -148,6 +148,24 @@ tbody tr:last-child td { border-bottom: 0; }
 .group-title { font-size: 12px; font-weight: 700; margin: 9px 0 4px; }
 details summary { color: var(--accent); font-weight: 650; font-size: 12px; }
 .evidence-facts { margin: 6px 0 0; padding: 8px; border-radius: 5px; background: var(--background); font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.debug-content { margin-top: 10px; }
+.debug-content .detail-card + .detail-card { margin-top: 0; }
+.debug-layer { display: grid; gap: 8px; min-width: 0; }
+.debug-layer h3, .debug-layer p { margin: 0; }
+.debug-field { min-width: 0; }
+.debug-field-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.debug-value { max-height: 22rem; overflow: auto; }
+.vision-images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.vision-image { margin: 0; min-width: 0; }
+.vision-image img, .vision-image-missing { width: 100%; height: clamp(90px, 20vw, 250px); background: var(--background); border: 1px solid var(--border); border-radius: 7px; object-fit: contain; }
+.vision-image-missing { display: grid; place-items: center; color: var(--quiet); }
+.vision-image figcaption { display: grid; gap: 2px; margin-top: 4px; overflow-wrap: anywhere; }
+.vision-image figcaption small { color: var(--quiet); }
+.vision-local-preview img { display: block; width: 100%; height: clamp(90px, 20vw, 250px); background: var(--background); border: 1px solid var(--border); border-radius: 7px; object-fit: contain; }
+.vision-findings { display: grid; gap: 8px; margin: 0; }
+.vision-findings > div { background: var(--background); padding: 8px 10px; border-radius: 6px; }
+.vision-findings dt { font-weight: 650; }
+.vision-findings dd { margin: 2px 0 0; line-height: 1.55; overflow-wrap: anywhere; }
 .timeline { list-style: none; padding: 0 0 0 12px; margin: 0; }
 .timeline li { position: relative; border-left: 1px solid #d5e4df; padding: 0 0 15px 16px; overflow-wrap: anywhere; }
 .timeline li::before { content: ""; position: absolute; left: -4px; top: 6px; border-radius: 50%; width: 7px; height: 7px; background: #398e77; }

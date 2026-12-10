@@ -91,7 +91,11 @@ CHANGELOG.md              Version history
 
 ## Run locally
 
-Use Python 3.12. The runtime uses only the standard library. Clone the repository or extract its source package and open a terminal in the project directory.
+Use Python 3.12 or later. The runtime uses only the standard library.
+
+**Windows launcher.** With your existing `.env` configured, double-click [start.bat](start.bat). It shows the primary model, vision model, and Debug status and opens the default browser once `http://127.0.0.1:8080/` is ready. It reports port conflicts and pauses on startup errors. See `data/local-launch.log` for server errors. Double-click [stop.bat](stop.bat) to allow the current job to finish and shut down the project service.
+
+**Manual startup.** Run the following command from the project directory.
 
 ```sh
 python -B -X utf8 -m app.server --port 0
@@ -116,11 +120,24 @@ In a clean environment, startup uses `fixture`. For live inference, copy [.env.e
 | `LLM_MODEL` | Provider model ID. |
 | `LLM_API_KEY` | Bearer credential for your provider. |
 | `LLM_ENABLE_THINKING` | Pass `true` or `false` to the endpoint. The `qwen4-max` calibration used `false`. Leave it blank to omit the parameter. |
+| `LLM_DEBUG` | Defaults to `false`. Set `true` to save local round-by-round records for finished live-model diagnoses. Restart to apply. |
 | `LLM_INPUT_USD_PER_MILLION`, `LLM_OUTPUT_USD_PER_MILLION` | Provider rates in USD per million tokens. Fill in both rates, including explicit `0` where applicable. |
 
-Environment variables override `.env`. The endpoint must accept Bearer authentication, `max_completion_tokens`, and `response_format` with `type: json_object`. It must return a JSON string in `choices[0].message.content`. The workbench surfaces missing configuration or service errors in `llm` mode.
+Environment variables override `.env`. The endpoint must accept Bearer authentication and `max_completion_tokens`, and return a JSON string in `choices[0].message.content`. Qwen4-Max diagnoses use strict JSON Schema. Image comparisons use JSON Object mode and local validation of the three observation fields.
 
 Per-diagnosis defaults are five tools, seven model calls, 30 seconds, and an estimated USD 0.10. Automatic and manual runs share per-period limits. Cost estimates use the configured rates and reserved input/output token bounds. Final charges depend on provider accounting. A provider can continue processing a request after a local timeout.
+
+### Inspect live model rounds
+
+Set `LLM_DEBUG=true` in your existing `.env`, restart the service, and run a new diagnosis. Select the completed diagnosis in the **Agent Diagnosis Center**, then expand **LLM Debug**. Each round shows the system and user prompts, raw model output, parsed JSON, validation and rejection details, executed decision, raw tool evidence, and usage. The final diagnosis report is displayed separately. Choose **Export JSON** to download the record.
+
+Debug records are redacted before saving to the Git-ignored `data/debug/` directory. The capture excludes authorization headers and reuses the diagnosis's existing model requests. A record is available after the diagnosis finishes and only for runs captured while debugging is enabled. Setting `LLM_DEBUG=false` and restarting disables the panel and the read endpoint, while existing local files are retained. The displayed cost is an estimate based on configured rates.
+
+### Optional main-image comparison
+
+Set `VISION_ENABLED=true`, `VISION_MODEL=qwen3.8-flash`, and both `VISION_*_USD_PER_MILLION` rates in the existing `.env`. See the [configuration template](.env.example) for the vision timeout and output cap. Blank vision credentials and endpoint reuse the primary model configuration. A distinct vision endpoint requires an explicit vision API key. Vision is off by default.
+
+Open **System Management → Independent Image Comparison** to submit a historical and a current PNG/JPEG for the same product, up to 2 MiB per file. In a diagnosis, the primary model can request one comparison under the existing content dimension and shared budgets. The product and diagnosis views show the image provenance, observations, and primary-model review. With Debug enabled, the local record shows both models' prompt, output, validation, image previews, and usage with text copying and JSON export. [Local verification](LOCAL_VERIFICATION.md)
 
 ## Tests and Eval
 

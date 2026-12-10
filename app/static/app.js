@@ -46,6 +46,8 @@ const eventKinds = {
   tool_result: "工具结果", tool_error: "工具错误", evidence: "证据", analysis: "证据分析", finish: "停止调查",
   stop_rejected: "继续调查要求", stop_validation: "停止条件核验", action_validation: "行动建议核验",
   budget: "预算", warning: "异常", error: "错误", recovery: "指标恢复", dispatch: "调度", scan: "监控扫描",
+  model_response: "模型返回", model_retry: "模型重试", model_retry_skipped: "跳过重试",
+  vision_requested: "请求主图对比", vision_result: "主图观察", vision_unavailable: "视觉证据不可用",
 };
 const assessmentLabels = {supported: "有支持证据", mixed: "证据冲突", unresolved: "仍待调查", insufficient: "证据不足", contradicted: "有反对证据"};
 const sufficiencyLabels = {supporting: ["有支持证据", "good"], insufficient: ["证据不足", "warn"], conflicting: ["证据冲突", "bad"]};
@@ -139,7 +141,18 @@ function render() {
   const pages = {overview, anomalies, agent, decisions: decisionPage, history: historyPage, settings: systemPage};
   const job = view.state.active_job;
   const jobNote = job && section !== "agent" ? `<div class="callout between" role="status"><div>${stateTag(jobStates, job.status)} ${escapeHtml(jobKinds[job.kind] || job.kind || "后台任务")} ${job.asin ? `· ${escapeHtml(job.asin)}` : ""}</div><a class="text-link nowrap" href="#agent">查看执行进度 →</a></div>` : "";
+  const previousDebug = main.querySelector("[data-llm-debug-id]");
+  const previousComparison = main.querySelector("[data-vision-compare]");
   main.innerHTML = `<div class="stack">${jobNote}${pages[section](id)}</div>`;
+  const nextDebug = main.querySelector("[data-llm-debug-id]");
+  if (nextDebug && previousDebug?.dataset.llmDebugId === nextDebug.dataset.llmDebugId) {
+    nextDebug.replaceWith(previousDebug);
+  }
+  if (previousComparison) {
+    const nextComparison = main.querySelector("[data-vision-compare]");
+    if (nextComparison) nextComparison.replaceWith(previousComparison);
+    else for (const image of previousComparison.querySelectorAll("[data-vision-local-preview] img")) URL.revokeObjectURL(image.src);
+  }
 }
 
 function kpi(label, value, note, glyph, tone = "") {
@@ -215,6 +228,9 @@ function resultFor(row) {
 function rowAction(row) {
   const result = resultFor(row);
   const diagnose = `<button type="button" class="link-button" data-diagnose="${escapeHtml(row.asin)}" ${disableWhileBusy()}>主动诊断</button>`;
+  if (view.state.vision_enabled && row.main_images) {
+    return `<div class="actions"><a class="text-link nowrap" href="#anomalies/${encodeURIComponent(row.asin)}">查看主图</a>${result ? `<a class="text-link nowrap" href="#agent/${encodeURIComponent(result.id)}">查看诊断</a>` : ""}${diagnose}</div>`;
+  }
   return result ? `<div class="actions"><a class="text-link nowrap" href="#agent/${encodeURIComponent(result.id)}">查看诊断</a>${diagnose}</div>` : diagnose;
 }
 
@@ -237,7 +253,7 @@ function renderProducts() {
 function anomalies(id) {
   const rows = ranked();
   const pending = summary().pending;
-  const target = id ? rows.find(row => encodeURIComponent(row.asin) === id) : null;
+  const target = id ? asins().find(row => encodeURIComponent(row.asin) === id) : null;
   const body = rows.map(row => {
     const status = row.diagnostic_status || (hasDiagnosis(row) ? "diagnosed" : "pending");
     const episode = row.episode;
@@ -248,7 +264,10 @@ function anomalies(id) {
   const table = rows.length ? `<div class="table-scroll"><table aria-label="异常诊断队列"><thead><tr><th>优先级</th><th>商品 / ASIN</th><th>当前 CVR</th><th>历史基准</th><th>异常下限</th><th>Sessions</th><th>改善贡献</th><th>诊断状态</th><th>操作</th></tr></thead><tbody>${body}</tbody></table></div>` : empty("当前周期未发现转化异常");
   const options = asins().map(row => `<option value="${escapeHtml(row.asin)}">${escapeHtml(product(row.asin).name || row.asin)}</option>`).join("");
   const manual = `<form id="manual-form" class="inline-form"><label class="field"><span>商品 ASIN</span><input class="input" name="asin" required list="asin-options" placeholder="输入或选择 ASIN" value="${escapeHtml(view.manualAsin || target?.asin)}" autocomplete="off"></label><datalist id="asin-options">${options}</datalist><button type="submit" class="button primary" ${disableWhileBusy()}>发起诊断</button></form>`;
-  return `${heading("异常管理中心", "按改善贡献查看当期异常和待诊断原因。", tag(`${pending} 个待诊断`, "warn"))}${panel("当期异常清单", table, "改善贡献以商品池 CVR 的百分点表示。贡献相同的商品按异常持续期优先。", tag(`${rows.length} 个异常`), false)}${panel("主动诊断", manual, "可选择任意商品。主动诊断仍需通过数据检查并使用当前周期预算。")}`;
+  const pictures = view.state.vision_enabled && target?.main_images
+    ? panel("商品主图", `${imagePair(target.main_images)}${target.main_images.reason ? `<p class="quiet">${escapeHtml(visualReason(target.main_images.reason))}</p>` : ""}`,
+            `${escapeHtml(product(target.asin).name || target.asin)} · ${escapeHtml(target.asin)}`) : "";
+  return `${heading("异常管理中心", "按改善贡献查看当期异常和待诊断原因。", tag(`${pending} 个待诊断`, "warn"))}${pictures}${panel("当期异常清单", table, "改善贡献以商品池 CVR 的百分点表示。贡献相同的商品按异常持续期优先。", tag(`${rows.length} 个异常`), false)}${panel("主动诊断", manual, "可选择任意商品。主动诊断仍需通过数据检查并使用当前周期预算。")}`;
 }
 
 function recordFor(id) {
@@ -301,7 +320,179 @@ function usage(used) {
   const values = [
     ["工具调用", fmtNumber(used.tool_calls ?? used.tools)], ["模型调用", fmtNumber(used.model_calls)], ["耗时", Number.isFinite(used.seconds ?? used.elapsed_seconds) ? `${(used.seconds ?? used.elapsed_seconds).toFixed(2)} 秒` : "—"], ["成本", fmtMoney(used.cost_usd ?? used.cost)],
   ];
-  return `<div class="usage">${values.filter(([, value]) => value !== "—").map(([label, value]) => tag(`${label} ${value}`)).join("")}</div>`;
+  const modelRows = Object.entries(used.models || {}).map(([role, entry]) => {
+    const duration = Number.isFinite(entry.elapsed_seconds) ? `${entry.elapsed_seconds.toFixed(3)} 秒` : "—";
+    return `<div class="usage" aria-label="${role === "vision" ? "视觉模型用量" : "主模型用量"}">
+      ${tag(entry.model || (role === "vision" ? "视觉模型" : "主模型"), "info")}
+      ${tag(`调用 ${fmtNumber(entry.calls)}`)}
+      ${tag(`输入 Token ${fmtNumber(entry.input_tokens)}`)}
+      ${tag(`输出 Token ${fmtNumber(entry.output_tokens)}`)}
+      ${tag(`总 Token ${fmtNumber(entry.total_tokens)}`)}
+      ${tag(`耗时 ${duration}`)}
+      ${tag(`估算费用 ${fmtMoney(entry.cost_usd, 8)}`)}
+    </div>`;
+  }).join("");
+  return `<div class="usage">${values.filter(([, value]) => value !== "—").map(([label, value]) => tag(`${label} ${value}`)).join("")}</div>${modelRows}`;
+}
+
+function debugValue(label, value, missing = "没有记录") {
+  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  return `<div class="debug-field"><div class="debug-field-heading"><h4>${escapeHtml(label)}</h4>
+    ${value == null ? "" : `<button type="button" class="button small" data-command="copy-debug" aria-label="复制${escapeHtml(label)}">复制</button>`}</div>
+    ${value == null ? `<p class="quiet">${escapeHtml(missing)}</p>` : `<pre class="evidence-facts debug-value" tabindex="0"><code>${escapeHtml(text)}</code></pre>`}</div>`;
+}
+
+function previewUrl(image) {
+  const value = image?.preview_url;
+  if (typeof value !== "string") return "";
+  return /^\/vision-assets\/[\w-]+\.(png|jpe?g)$|^\/api\/vision\/comparisons\/[\w-]+\/images\/(historical|current)$/.test(value) ? value : "";
+}
+
+function imageCard(image, label) {
+  const src = previewUrl(image);
+  const provenance = [image?.source, image?.date, image?.id].filter(value => typeof value === "string" && value);
+  if (Number.isFinite(image?.cycle)) provenance.unshift(`第 ${fmtNumber(image.cycle)} 期`);
+  return `<figure class="vision-image">
+    ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(label)}" loading="lazy" decoding="async">` : '<div class="vision-image-missing">无可用预览</div>'}
+    <figcaption><strong>${escapeHtml(label)}</strong>${provenance.length ? `<small>${escapeHtml(provenance.join(" · "))}</small>` : ""}</figcaption>
+  </figure>`;
+}
+
+function imagePair(pair) {
+  return `<div class="vision-images">${imageCard(pair?.historical, "历史主图")}${imageCard(pair?.current, "当前主图")}</div>`;
+}
+
+const visualStatuses = {
+  available: ["图片可用", "good"], completed: ["已完成对比", "good"], compared: ["已完成对比", "good"],
+  unavailable: ["视觉证据不可用", "warn"], missing: ["图片缺失", "warn"], invalid: ["图片不可比", "warn"],
+  failed: ["对比失败", "bad"], limited: ["预算受限", "warn"], not_requested: ["本次未调用", "info"],
+  not_investigated: ["本次未调查", "info"], skipped: ["本次未调用", "info"],
+};
+const visualReasons = {
+  missing_images: "历史或当前主图缺失。", image_missing: "历史或当前主图缺失。",
+  incomparable: "图片的商品、经营周期或角色不可比。", invalid_pair: "图片的商品、经营周期或角色不可比。",
+  budget: "剩余诊断预算不足。", budget_limited: "剩余诊断预算不足。",
+  model_failed: "视觉模型调用未成功。", not_requested: "主模型未发起主图对比。",
+};
+
+function visualReason(reason) {
+  return visualReasons[reason] || reason;
+}
+
+function visualDetails(visual, showImages = true) {
+  const observations = visual.observation;
+  const display = [
+    ["图片变化", observations?.visual_changes],
+    ["明显视觉问题", observations?.visual_issues],
+    ["优化建议", observations?.suggestions],
+  ];
+  return `<div class="detail-stack">
+    ${showImages ? imagePair(visual.images) : ""}
+    ${visual.reason ? `<p class="muted">${escapeHtml(visualReason(visual.reason))}</p>` : ""}
+    ${observations ? `<dl class="vision-findings">${display.map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value || "未提供")}</dd></div>`).join("")}</dl>` : ""}
+    ${visual.review?.label ? `<div><h3>主模型综合判断</h3><p>${escapeHtml(visual.review.label)}</p></div>` : ""}
+    ${showImages && observations ? '<p class="quiet">视觉观察用于辅助人工检查商品内容。CVR 变化的原因需结合经营证据判断。</p>' : ""}
+  </div>`;
+}
+
+function diagnosisVision(result, linkToDebug = false) {
+  if (!view.state.vision_enabled || !result.visual) return "";
+  const visual = result.visual;
+  const debugLink = linkToDebug && view.state.llm_debug_enabled && result.debug_available
+    ? `<a class="button small" href="#agent/${encodeURIComponent(result.id)}">查看模型调试</a>` : "";
+  return panel("主图对比", visualDetails(visual), escapeHtml(visual.model || ""), `${stateTag(visualStatuses, visual.status)}${debugLink}`);
+}
+
+function debugPromptContent(content) {
+  if (!Array.isArray(content)) return content;
+  return content.map(part => {
+    if (typeof part === "string") return part;
+    return typeof part?.text === "string" ? part.text : `[图片输入 ${part?.image_id || part?.id || ""}]`;
+  }).join("\n");
+}
+
+const modelPurposes = {
+  diagnosis: "经营诊断", investigation: "经营诊断", vision: "主图对比",
+  main_image_comparison: "主图对比", visual_comparison: "主图对比", standalone_vision: "独立图片对比",
+};
+
+function debugRound(round) {
+  const measured = round.usage || {};
+  const labels = {system: "完整 System Prompt", user: "User Prompt 与业务上下文"};
+  const expense = fmtMoney(measured.accounted_cost_usd, 8);
+  const duration = Number.isFinite(measured.request_elapsed_seconds) ? `${measured.request_elapsed_seconds.toFixed(3)} 秒` : "—";
+  const schema = round.validation?.schema;
+  const checked = listOf(round.validation?.business);
+  const name = round.model || measured.request_model;
+  const purpose = modelPurposes[round.purpose] || round.purpose || round.stage;
+  const images = listOf(round.images).filter(image => image && typeof image === "object");
+  const retry = round.retry_of == null ? "" : ` · 重试第 ${fmtNumber(round.retry_of)} 轮`;
+  return `<details class="detail-card"><summary>第 ${fmtNumber(round.call)} 轮 · ${escapeHtml([name, purpose].filter(Boolean).join(" · "))}${retry}</summary>
+    <div class="detail-stack debug-content">
+      <div class="usage" aria-label="模型调用计量">
+        ${round.stage && round.stage !== purpose ? tag(`阶段 ${round.stage}`) : ""}
+        ${measured.response_model ? tag(`响应模型 ${measured.response_model}`) : ""}
+        ${tag(`输入 Token ${fmtNumber(measured.input_tokens)}`)}
+        ${tag(`输出 Token ${fmtNumber(measured.output_tokens)}`)}
+        ${tag(`总 Token ${fmtNumber(measured.total_tokens)}`)}
+        ${tag(`耗时 ${duration}`)}${tag(`记账费用 ${expense}`)}
+        ${tag(`finish_reason ${measured.finish_reason ?? "—"}`)}
+      </div>
+      <section class="debug-layer"><h3>模型输入</h3>
+        ${listOf(round.messages).map(message => debugValue(Object.hasOwn(labels, message.role) ? labels[message.role] : message.role, debugPromptContent(message.content))).join("") || "<p class='quiet'>没有记录模型输入。</p>"}
+        ${images.length ? `<div class="vision-images">${images.map((image, index) => imageCard(image,
+          (image.role || (index === 0 ? "historical" : "current")) === "historical" ? "历史主图" : "当前主图")).join("")}</div>` : ""}
+      </section>
+      <section class="debug-layer"><h3>大模型原始输出</h3>
+        ${debugValue("响应原文", round.raw_response, "没有收到可记录的响应。")}
+        ${round.raw_response_kind ? `<p class="quiet">响应类型 ${escapeHtml(round.raw_response_kind)}</p>` : ""}
+      </section>
+      <section class="debug-layer"><h3>系统校验与执行</h3>
+        ${debugValue("JSON 解析结果", round.parsed_response)}
+        ${debugValue("结构校验与拒绝原因", schema)}
+        <h4>业务校验与拒绝原因</h4>
+        ${checked.length ? trace(checked) : '<p class="quiet">这一轮没有业务校验事件。</p>'}
+        ${debugValue("系统实际执行的决策", round.executed_decision, "这一轮没有执行决策。")}
+        ${debugValue("本轮工具返回的原始证据", round.tool_evidence, "这一轮没有工具结果。")}
+      </section>
+    </div>
+  </details>`;
+}
+
+function debugPanel(result) {
+  if (view.state.llm_debug_enabled !== true || result.debug_available !== true) return "";
+  return panel("LLM 调试", `<details class="detail-card" data-llm-debug-id="${encodeURIComponent(result.id)}">
+    <summary>展开逐轮调试记录</summary>
+    <div class="detail-stack debug-content" data-debug-content aria-live="polite"></div>
+  </details>`);
+}
+
+function debugBody(record, path) {
+  const rounds = listOf(record.rounds);
+  return `<div class="actions"><a class="button small" href="/api/${path}?download=1" download>导出 JSON</a></div>
+    ${rounds.map(debugRound).join("") || '<p class="quiet">本次没有调用模型。</p>'}
+    <details class="detail-card"><summary>最终用户可见诊断报告</summary>
+      ${debugValue("报告", record.final_report)}
+    </details>`;
+}
+
+async function loadDebug(details) {
+  const contents = details.querySelector("[data-debug-content]");
+  const id = details.dataset.llmDebugId;
+  const path = details.dataset.debugKind === "vision" ? `vision/comparisons/${id}/debug` : `diagnoses/${id}/debug`;
+  details.dataset.debugStatus = "loading";
+  contents.textContent = "正在读取本地调试记录…";
+  contents.setAttribute("aria-busy", "true");
+  try {
+    const record = await api(path);
+    contents.innerHTML = debugBody(record, path);
+    details.dataset.debugStatus = "loaded";
+  } catch (error) {
+    contents.innerHTML = `${callout(error.message, "error")}<div><button type="button" class="button small" data-command="reload-debug">重试读取</button></div>`;
+    details.dataset.debugStatus = "failed";
+  } finally {
+    contents.removeAttribute("aria-busy");
+  }
 }
 
 function agent(id) {
@@ -314,6 +505,8 @@ function agent(id) {
     detail = panel(`正在执行 · ${escapeHtml(jobKinds[job.kind] || job.kind || "诊断")}`, trace(job.events), chosenAsin ? `商品 ${escapeHtml(chosenAsin)}` : "正在处理商品池中的调度任务。", stateTag(jobStates, job.status));
   } else if (result) {
     detail = `<div class="detail-stack">${panel(escapeHtml(product(result.asin).name || result.asin), `${resultHeader(result)}${usage(result.usage)}`, escapeHtml(result.asin), `<a class="button small" href="#decisions/${encodeURIComponent(result.id)}">查看决策建议 ${icon("next", 14)}</a>`)}
+      ${diagnosisVision(result)}
+      ${debugPanel(result)}
       ${panel("执行轨迹", trace(result.trace), "调查计划、工具调用、证据提取和停止事件。")}
       ${panel("调查证据", evidenceList(result.evidence))}</div>`;
   } else if (job) {
@@ -365,6 +558,7 @@ function decisionPage(id) {
     const form = `<form id="decision-form" class="detail-stack"><input type="hidden" name="id" value="${escapeHtml(result.id)}"><label class="field"><span>处理决定</span><select class="select" name="choice" required><option value="">请选择</option>${Object.entries(decisions).map(([value, [label]]) => `<option value="${value}" ${draft?.choice === value ? "selected" : ""}>${label}</option>`).join("")}</select></label><label class="field"><span>决策备注</span><textarea name="note" placeholder="记录安排、复核依据或暂缓原因" maxlength="1000">${escapeHtml(draft?.note)}</textarea></label><div class="actions"><button class="button primary" type="submit" ${disableWhileBusy()}>保存决策</button>${prior?.saved_at ? `<small class="muted">上次保存 ${escapeHtml(fmtTime(prior.saved_at))}</small>` : ""}</div></form>`;
     detail = `<div class="detail-stack">${panel(escapeHtml(product(result.asin).name || result.asin), resultHeader(result), escapeHtml(result.asin), prior ? stateTag(decisions, prior.choice) : tag("待人工决策", "warn"))}
       ${panel("候选原因与证据", candidateList(result.candidates), "结合支持证据、反对证据和证据充分性判断候选原因。", `${result.evidence_sufficiency ? stateTag(sufficiencyLabels, result.evidence_sufficiency) : ""}${result.causal_status === "not_established" ? tag("因果关系待验证") : ""}`)}
+      ${diagnosisVision(result, true)}
       ${panel("行动建议", actionList(result.actions))}
       ${panel("未解决问题与局限", `<div class="detail-stack">${result.stop_reason ? callout(`停止原因：${result.stop_reason}`) : ""}<div><h3>未解决问题</h3>${bulletList(result.open_questions, "此次诊断未记录待调查问题")}</div><div><h3>能力局限</h3>${bulletList(result.limitations, "此次诊断未记录额外局限")}</div></div>`)}
       ${panel("人工决策", form, "保存经营判断，以便后续周期复诊时查阅。")}</div>`;
@@ -407,6 +601,25 @@ const settingsFields = [
   ["max_output_tokens", "每次请求输出 Token 上限", "限制单次模型请求的输出长度", "1", 128],
 ];
 
+const IMAGE_BYTES_LIMIT = 2 * 1024 * 1024;
+const visionFileLabels = [["historical", "历史主图"], ["current", "当前主图"]];
+
+function visionComparePanel() {
+  if (!view.state.vision_enabled) return "";
+  const fields = visionFileLabels.map(([role, label]) => `<div class="detail-stack">
+      <label class="field"><span>${label}</span><input class="input" name="${role}" type="file" accept="image/png,image/jpeg" required data-vision-input aria-describedby="vision-file-limit"></label>
+      <div class="vision-local-preview" data-vision-local-preview hidden></div>
+    </div>`).join("");
+  return panel("独立图片对比", `<div class="detail-stack" data-vision-compare>
+    <form id="vision-compare-form" class="detail-stack">
+      <p class="muted" id="vision-file-limit">请选择同一商品的两张主图。支持 PNG 或 JPEG，单张最大 2 MB。</p>
+      <div class="vision-images">${fields}</div>
+      <div class="actions"><button type="submit" class="button primary">对比两张图</button></div>
+    </form>
+    <div class="detail-stack" data-vision-output role="status" aria-live="polite"></div>
+  </div>`, `${escapeHtml(view.state.vision_model || "视觉模型")} · 单次真实调用`);
+}
+
 function systemPage() {
   const settings = view.state.settings || {};
   const fields = settingsFields.filter(([key]) => typeof settings[key] === "number").map(([key, label, detail, step, min = 0]) => {
@@ -425,6 +638,7 @@ function systemPage() {
     <p class="muted">${onModel}</p>${view.state.model_error ? callout(view.state.model_error, "error") : ""}${cycleUsage ? `<div><h3>当期预算用量</h3>${usage(cycleUsage)}${Number.isFinite(cycleUsage.auto_count) ? tag(`自动诊断 ${cycleUsage.auto_count} 次`) : ""}</div>` : ""}
     <div class="actions"><button class="button" data-command="monitor" ${disableWhileBusy()}>${icon("scan", 15)} 扫描商品池</button><button class="button primary" data-command="advance" ${disableWhileBusy()}>推进周期 ${icon("next", 15)}</button></div></div>`;
   return `${heading("系统管理", "控制模拟经营周期、诊断预算和执行任务。")}${panel("模拟环境与周期", cycle, "推进周期后生成新一轮经营数据，并自动执行监控。")}
+    ${visionComparePanel()}
     ${panel("监控与诊断设置", fields ? `<form id="settings-form"><div class="settings-grid">${fields}</div><div class="actions settings-actions"><button type="submit" class="button primary" ${disableWhileBusy()}>保存设置</button></div></form>` : empty("尚未取得可编辑的设置"), view.state.scan?.monitoring_settings ? "已扫描周期保留当时的监控口径。监控参数从下一期起生效，诊断预算立即生效。" : "")}${panel("系统执行轨迹", execution, "最近的模拟周期、监控扫描和诊断任务。")}`;
 }
 
@@ -518,15 +732,99 @@ function updateProducts() {
   if (table) table.innerHTML = renderProducts();
 }
 
+function validateVisionFile(file) {
+  if (!file?.size) return "请选择一张图片。";
+  if (!["image/png", "image/jpeg"].includes(file.type)) return "仅支持 PNG 或 JPEG 图片。";
+  if (file.size > IMAGE_BYTES_LIMIT) return "单张图片不能超过 2 MB。";
+  return "";
+}
+
+function localVisionPreview(input) {
+  const file = input.files[0];
+  const error = validateVisionFile(file);
+  const preview = input.closest(".detail-stack").querySelector("[data-vision-local-preview]");
+  const previous = preview.querySelector("img");
+  if (previous) URL.revokeObjectURL(previous.src);
+  input.setCustomValidity(file ? error : "");
+  const output = input.closest("[data-vision-compare]").querySelector("[data-vision-output]");
+  output.textContent = "";
+  preview.replaceChildren();
+  preview.hidden = !!error;
+  if (error) return;
+  const img = document.createElement("img");
+  img.src = URL.createObjectURL(file);
+  img.alt = visionFileLabels.find(([role]) => role === input.name)?.[1] || "本地图片";
+  preview.append(img);
+}
+
+function encodeVisionFile(file) {
+  const problem = validateVisionFile(file);
+  if (problem) return Promise.reject(new Error(problem));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({mime: file.type, data: reader.result.split(",", 2)[1]});
+    reader.onerror = () => reject(new Error("无法读取本地图片。"));
+    reader.onabort = () => reject(new Error("已取消读取本地图片。"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compareVision(form, files) {
+  if (form.dataset.busy) return;
+  const output = form.closest("[data-vision-compare]").querySelector("[data-vision-output]");
+  form.dataset.busy = "true";
+  const controls = [...form.elements];
+  controls.forEach(control => { control.disabled = true; });
+  output.textContent = "正在对比图片…";
+  try {
+    const [historical, current] = await Promise.all([encodeVisionFile(files.historical), encodeVisionFile(files.current)]);
+    const result = await api("vision/compare", {historical, current});
+    if (!form.isConnected) return;
+    if (!result.visual) throw new Error("服务未返回图片对比结果。");
+    const debug = view.state.llm_debug_enabled && result.debug_id
+      ? `<details class="detail-card" data-debug-kind="vision" data-llm-debug-id="${encodeURIComponent(result.debug_id)}">
+          <summary>展开模型调试记录</summary><div class="detail-stack debug-content" data-debug-content></div>
+        </details>` : "";
+    output.innerHTML = `${stateTag(visualStatuses, result.visual.status)}${visualDetails(result.visual, false)}${usage(result.usage)}${debug}`;
+  } catch (error) {
+    output.innerHTML = callout(error.message, "error");
+  } finally {
+    delete form.dataset.busy;
+    controls.forEach(control => { control.disabled = false; });
+  }
+}
+
+function copyDebug(snippet) {
+  const select = () => {
+    const range = document.createRange();
+    range.selectNodeContents(snippet);
+    const selection = window.getSelection();
+    snippet.parentElement.focus();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    notify("已选中文字，可按 Ctrl+C 复制");
+  };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(snippet.textContent).then(() => notify("已复制"), select);
+  } else select();
+}
+
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button || button.disabled) return;
   if (button.dataset.command === "reload") refresh(true);
+  if (button.dataset.command === "reload-debug") loadDebug(button.closest("[data-llm-debug-id]"));
+  if (button.dataset.command === "copy-debug") copyDebug(button.closest(".debug-field").querySelector("code"));
   if (button.dataset.command === "monitor") mutate("monitor", {});
   if (button.dataset.command === "advance") mutate("advance", {});
   if (button.dataset.diagnose) diagnose(button.dataset.diagnose);
   if (button.dataset.page) { view.page = Number(button.dataset.page); updateProducts(); }
 });
+
+document.addEventListener("toggle", event => {
+  const details = event.target;
+  if (details.matches("[data-llm-debug-id]") && details.open && !details.dataset.debugStatus) loadDebug(details);
+}, true);
 
 function storeDraft(event) {
   const field = event.target;
@@ -541,7 +839,10 @@ function storeDraft(event) {
   if (formId === "settings-form") view.settingsDraft[field.name] = field.value;
 }
 document.addEventListener("input", storeDraft);
-document.addEventListener("change", storeDraft);
+document.addEventListener("change", event => {
+  if (event.target.matches("[data-vision-input]")) localVisionPreview(event.target);
+  else storeDraft(event);
+});
 
 document.addEventListener("submit", event => {
   const form = event.target;
@@ -557,6 +858,7 @@ document.addEventListener("submit", event => {
     const settings = Object.fromEntries(Object.entries(data).map(([key, value]) => [key, key === "min_contribution" ? Number(value) / 100 : Number(value)]));
     mutate("settings", settings, () => { view.settingsDraft = {}; notify("监控与诊断设置已保存"); });
   }
+  if (formId === "vision-compare-form") compareVision(form, data);
 });
 
 window.addEventListener("hashchange", render);

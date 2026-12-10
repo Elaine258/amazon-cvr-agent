@@ -25,6 +25,8 @@ htmlcov/
 
 # Runtime data, local databases and temporary output
 /data/
+diagnosis-*-llm-debug.json
+vision-*-llm-debug.json
 /runs/
 /artifacts/
 *.sqlite

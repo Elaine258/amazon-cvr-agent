@@ -1,10 +1,13 @@
 import json
 import logging
 import threading
+import time
 from functools import lru_cache
+from uuid import uuid4
 
-from . import engine, monitoring, simulation
-from .config import DEFAULTS, update_settings
+from . import engine, monitoring, simulation, vision as imaging
+from .config import DEFAULTS, ROOT, update_settings
+from .llm_debug import DebugCapture, DebugFiles
 from .storage import Store, encode, now
 
 
@@ -13,11 +16,16 @@ class Conflict(ValueError):
 
 
 class Workbench:
-    def __init__(self, path, model, model_error=None, *, seed=None, initial_cycle=None):
+    def __init__(self, path, model, model_error=None, *, seed=None, initial_cycle=None, llm_debug=False, debug_dir=None,
+                 vision=None):
         self.store = Store(path)
         self.model = model
         self.model_mode = model.mode if model is not None else "unconfigured"
         self.model_error = model_error
+        self.vision = vision
+        self.vision_compare_lock = threading.Lock()
+        self.debug_files = (DebugFiles(debug_dir or ROOT / "data" / "debug", path, ROOT)
+                            if llm_debug and (vision or isinstance(model, engine.CompatibleModel)) else None)
         with self.store.connect(write=True) as db:
             stored_seed = self.store.meta(db, "seed")
             if stored_seed is None:
@@ -137,10 +145,16 @@ class Workbench:
         active = next((job for job in jobs if job["status"] in {"queued", "running"}), None)
         latest = {}
         for item in history:
+            if self.debug_files is not None and item.get("model_mode") == "llm":
+                item["debug_available"] = self.debug_files.path(item["id"]).is_file()
             if item["cycle"] == cycle:
                 latest.setdefault(item["asin"], item)
         for row in scan["rows"]:
             asin = row["asin"]
+            if self.vision:
+                images = self.vision.pair(asin, cycle).public()
+                if images["historical"] or images["current"]:
+                    row["main_images"] = images
             if asin in running or (active and active["asin"] == asin):
                 status = "working"
             elif row["status"] != "anomaly":
@@ -163,7 +177,95 @@ class Workbench:
                 "scan": scan, "trend": trend, "settings": settings, "cycle_usage": usage,
                 "history": history, "recovery": recovery, "active_job": active, "jobs": jobs,
                 "model_mode": self.model_mode, "model_error": self.model_error, "seed": self.seed,
-                "data_mode": "simulation"}
+                "data_mode": "simulation", "llm_debug_enabled": self.debug_files is not None,
+                "vision_enabled": self.vision is not None, "vision_model": self.vision.name if self.vision else None}
+
+    def read_debug(self, diagnosis_id):
+        if self.debug_files is None:
+            raise LookupError("当前未启用 LLM 调试。")
+        with self.store.connect() as db:
+            row = db.execute(
+                "SELECT id AS diagnosis_id, asin, cycle, created_at FROM diagnoses WHERE id=? AND result IS NOT NULL",
+                (diagnosis_id,),
+            ).fetchone()
+        if row is not None:
+            try:
+                return self.debug_files.read(diagnosis_id, dict(row))
+            except (OSError, ValueError, LookupError):
+                pass
+        raise LookupError("该诊断没有可读取的本地调试记录。")
+
+    def read_vision_debug(self, debug_id, slot=None):
+        if self.debug_files is not None and self.vision:
+            try:
+                if slot is not None:
+                    return self.debug_files.read_image(debug_id, slot)
+                return self.debug_files.read(debug_id, {"debug_id": debug_id, "kind": "standalone_vision"})
+            except (OSError, ValueError, LookupError):
+                pass
+        raise LookupError("该独立对比没有可读取的本地调试记录。")
+
+    def compare_main_images(self, historical, current):
+        tool = self.vision
+        if tool is None:
+            raise LookupError("未启用视觉模型。")
+        if not self.vision_compare_lock.acquire(blocking=False):
+            raise Conflict("已有独立图片对比正在执行。")
+        try:
+            pair = imaging.upload_pair(historical, current)
+            provenance = pair.public()
+            images = {name: provenance[name] for name in ("historical", "current")}
+            result = {"status": "unavailable", "reason": provenance["reason"], "reason_code": provenance["status"],
+                      "model": tool.name, "images": images, "observation": None, "review": None}
+            usage = engine.model_totals(tool)
+            capture = DebugCapture(tool, self.model) if self.debug_files is not None else None
+            debug_id = f"vision-{uuid4().hex}" if capture is not None else None
+            events = []
+            started = time.monotonic()
+
+            def emit(kind, message, **payload):
+                events.append({"type": kind, "message": message, "at": now(),
+                               "elapsed_seconds": round(time.monotonic() - started, 4), "payload": payload})
+
+            if provenance["status"] == "available":
+                limit = min(tool.max_output_tokens, DEFAULTS["max_output_tokens"])
+                quote = tool.quote(pair, limit)
+                if quote.total <= engine.nonnegative_decimal(DEFAULTS["max_cost_usd"]):
+                    if capture is not None:
+                        for slot in images:
+                            image = getattr(pair, slot)
+                            if not any(secret.encode() in image.data for secret in capture.private):
+                                images[slot]["preview_url"] = f"/api/vision/comparisons/{debug_id}/images/{slot}"
+                    result, meter, charged = engine.perform_vision(
+                        tool, pair, quote, started + min(tool.timeout, DEFAULTS["max_seconds"]), 1, emit, limit,
+                        debug=capture, images=list(images.values()),
+                    )
+                    result["images"] = images
+                    engine.add_model_usage(usage, meter, charged)
+                else:
+                    result.update(reason_code="budget", reason="独立对比的费用预留超出预算。")
+            if not events:
+                emit("vision_unavailable", result["reason"], reason_code=result["reason_code"])
+            public = {"visual": result, "usage": usage}
+            if capture is not None:
+                try:
+                    for slot, image in images.items():
+                        if image and image["preview_url"]:
+                            source = getattr(pair, slot)
+                            self.debug_files.save_image(debug_id, slot, source.data, source.mime)
+                    self.debug_files.save(capture.record(
+                        {"debug_id": debug_id, "kind": "standalone_vision", "created_at": now()},
+                        {**public, "trace": events},
+                    ))
+                    public["debug_id"] = debug_id
+                except (OSError, ValueError, TypeError, LookupError) as exc:
+                    logging.warning("Standalone visual debug record could not be saved: %s", type(exc).__name__)
+                    for image in images.values():
+                        if image is not None:
+                            image["preview_url"] = None
+            return public
+        finally:
+            self.vision_compare_lock.release()
 
     def change_settings(self, patch):
         with self.store.connect(write=True) as db:
@@ -272,8 +374,9 @@ class Workbench:
             reserved = {"tool_calls": limits["max_tool_calls"], "model_calls": limits["max_model_calls"],
                         "cost_usd": limits["max_cost_usd"] if self.model_mode == "llm" else 0,
                         "anomaly": row, "model_mode": self.model_mode}
+            created_at = now()
             entry = db.execute("INSERT INTO diagnoses(job_id,asin,cycle,trigger,created_at,reservation) VALUES (?,?,?,?,?,?)",
-                               (job_id, asin, cycle, trigger, now(), encode(reserved)))
+                               (job_id, asin, cycle, trigger, created_at, encode(reserved)))
             diagnosis_id = entry.lastrowid
         self._emit(job_id, self._event("diagnosis_start", "已载入对应商品的历史诊断。", asin=asin,
                                       payload={"diagnosis_id": diagnosis_id, "previous_cycles": [item["cycle"] for item in previous]}))
@@ -281,15 +384,23 @@ class Workbench:
         def on_event(event):
             self._emit(job_id, {"at": now(), **event, "asin": asin, "diagnosis_id": diagnosis_id})
 
+        debug = DebugCapture(self.model, self.vision) if self.debug_files is not None and self.model_mode == "llm" else None
         try:
             context = {**row, "dimension_preflight": simulation.dimensions_availability(self.seed, asin, cycle)}
             result = engine.diagnose(context, previous, lambda dimension: simulation.evidence(self.seed, asin, cycle, dimension),
-                                     self.model, limits, on_event=on_event)
+                                     self.model, limits, on_event=on_event, debug=debug,
+                                     vision=self.vision if self.model_mode == "llm" else None)
             serialized = encode(result)
         except Exception as exc:
             logging.error("Diagnosis %s failed with %s", diagnosis_id, type(exc).__name__)
             result = self._failure(row, "诊断引擎执行失败，已保留本次预算预留。", reserved)
             serialized = encode(result)
+        if debug is not None:
+            identity = {"diagnosis_id": diagnosis_id, "asin": asin, "cycle": cycle, "created_at": created_at}
+            try:
+                self.debug_files.save(debug.record(identity, result))
+            except (OSError, ValueError, TypeError, RecursionError) as exc:
+                logging.warning("Diagnosis %s debug record could not be saved: %s", diagnosis_id, type(exc).__name__)
         with self.store.connect(write=True) as db:
             db.execute("UPDATE diagnoses SET result=? WHERE id=?", (serialized, diagnosis_id))
             self.store.event(db, job_id, self._event("diagnosis_saved", "诊断结果已保存。", asin=asin,
