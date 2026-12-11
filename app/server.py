@@ -84,6 +84,8 @@ class Handler(BaseHTTPRequestHandler):
         workbench = self.server.workbench
         if path == "/api/state":
             self._json(200, workbench.state())
+        elif path == "/api/cvr-trend-details":
+            self._json(200, workbench.cvr_trend_details())
         elif match := VISION_DEBUG_PATH.fullmatch(path):
             if self.headers.get("Sec-Fetch-Site") == "cross-site":
                 self._json(403, {"error": "请从本工作台查看调试记录。"})

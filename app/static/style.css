@@ -94,10 +94,24 @@ small { font-size: 12px; }
 .tag.warn { color: var(--warn); background: var(--warn-wash); }
 .tag.info { color: var(--info); background: var(--info-wash); }
 .chart { padding: 0 14px 13px; min-height: 208px; }
-.chart svg { display: block; width: 100%; overflow: visible; }
+.cvr-axis-title { padding-inline: 4px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.cvr-plot { position: relative; min-width: 0; }
+.chart svg { display: block; width: 100%; }
 .chart .axis { font: 11px Inter, system-ui, sans-serif; fill: var(--quiet); font-variant-numeric: var(--tabular); }
 .chart .gridline { stroke: #e6eceb; stroke-dasharray: 4 4; }
-.chart circle { cursor: help; }
+.cvr-line { fill: none; stroke: var(--accent); stroke-width: 2.3; stroke-linejoin: round; }
+.cvr-guide { stroke: var(--accent); stroke-dasharray: 4 4; opacity: .55; }
+.cvr-point { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; }
+.cvr-point.is-latest, .cvr-point.is-active { fill: var(--accent); stroke-width: 2; }
+.cvr-point.is-active { r: 5px; stroke: var(--surface); paint-order: normal; filter: drop-shadow(0 0 2px var(--accent)); }
+.cvr-latest-label { fill: var(--accent); font-size: 12px; font-weight: 700; font-variant-numeric: var(--tabular); paint-order: stroke; stroke: var(--surface); stroke-width: 3; stroke-linejoin: round; }
+.cvr-plot [data-cvr-day] { cursor: crosshair; }
+.cvr-tooltip { position: absolute; z-index: 2; width: 218px; overflow: auto; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: 0 4px 14px #172b231c; font-size: 11px; line-height: 1.35; pointer-events: none; }
+.cvr-tooltip-date { display: block; margin-bottom: 4px; font-size: 12px; }
+.cvr-tooltip dl { display: grid; gap: 1px; margin: 0; }
+.cvr-tooltip dl > div { display: flex; gap: 8px; justify-content: space-between; }
+.cvr-tooltip dt { color: var(--muted); }
+.cvr-tooltip dd { margin: 0; font-weight: 650; }
 .priority-list { list-style: none; margin: 0; padding: 0 17px 5px; }
 .priority-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 47px; border-top: 1px solid var(--border); }
 .rank { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; color: var(--danger); background: var(--danger-wash); font-variant-numeric: var(--tabular); font-size: 11px; font-weight: 700; }

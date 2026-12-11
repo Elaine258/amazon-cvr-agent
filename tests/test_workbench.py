@@ -221,6 +221,43 @@ class WorkbenchTests(unittest.TestCase):
         self.assertEqual(original[0]["model_mode"], "llm")
         self.assertAlmostEqual(state["cycle_usage"]["cost_usd"], .1)
 
+    def test_http_cvr_trend_details_match_comparable_counts_and_roll_forward(self):
+        self.app.change_settings({"auto_limit": 0})
+        with WorkbenchServer(0, self.app) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            url = f"http://127.0.0.1:{server.server_port}/api/cvr-trend-details"
+            opener = build_opener(ProxyHandler({}))
+
+            def trend_details():
+                with opener.open(url, timeout=3) as response:
+                    return json.load(response)
+
+            try:
+                initial = self.app.state()
+                before = trend_details()
+                advanced = self.run_job("advance")
+                after = trend_details()
+            finally:
+                server.shutdown()
+                worker.join(2)
+
+        for state, response in ((initial, before), (advanced, after)):
+            self.assertEqual(response["cycle"], state["cycle"])
+            self.assertEqual(len(response["periods"]), 12)
+            for details, period in zip(response["periods"], state["trend"][-12:], strict=True):
+                with self.subTest(cycle=period["cycle"]):
+                    self.assertEqual((details["cycle"], details["date"]), (period["cycle"], period["date"]))
+                    self.assertEqual(details["units"] / details["comparable_sessions"], period["cvr"])
+            latest = response["periods"][-1]
+            summary = state["scan"]["summary"]
+            self.assertEqual(latest["comparable_sessions"], summary["comparable_sessions"])
+            self.assertEqual(latest["units"], summary["units"])
+            self.assertEqual(latest["comparable_products"], sum(row["cvr"] is not None for row in state["scan"]["rows"]))
+
+        self.assertLess(before["periods"][-1]["comparable_sessions"], initial["trend"][-1]["sessions"])
+        self.assertEqual(before["periods"][1:], after["periods"][:-1])
+
     def test_http_api_allows_manual_conflict_resolution_and_saves_choice(self):
         with WorkbenchServer(0, self.app) as server:
             worker = threading.Thread(target=server.serve_forever, daemon=True)

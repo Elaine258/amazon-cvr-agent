@@ -59,6 +59,11 @@ const percent = new Intl.NumberFormat("zh-CN", { style: "percent", minimumFracti
 const main = document.querySelector("#main");
 const topbar = document.querySelector(".topbar");
 const stickyRecordBreakpoint = window.matchMedia("(min-width: 691px)");
+const CVR_TICK_STEP = 0.005;
+const CVR_AXIS_LEFT = 49;
+const DAY_MILLISECONDS = 86_400_000;
+let cvrChartView = null;
+let cvrDetailsRequest = null;
 const productPhotoDialog = document.querySelector("#product-photo-dialog");
 const productPhotoPreview = document.querySelector("#product-photo-preview");
 const view = {
@@ -186,6 +191,7 @@ function render() {
   main.innerHTML = `<div class="stack">${jobNote}${pages[section](id)}</div>`;
   if (previousTrace) restoreTraceInteraction(previousTrace, main.querySelector("[data-agent-trace]"), focused);
   restoreStickyRecordList(previousRecords, listScroll, focused);
+  mountCvrChart();
   const nextDebug = main.querySelector("[data-llm-debug-id]");
   if (nextDebug && previousDebug?.dataset.llmDebugId === nextDebug.dataset.llmDebugId) {
     nextDebug.replaceWith(previousDebug);
@@ -202,40 +208,247 @@ function kpi(label, value, note, glyph, tone = "") {
 }
 
 function chart() {
-  const all = listOf(view.state.trend).slice(-12);
-  const trend = all.filter(item => Number.isFinite(item.cvr));
-  if (!trend.length) return empty("当前周期暂无可比 CVR 记录");
-  const width = 610, height = 200, left = 49, right = 19, top = 16, bottom = 29;
-  const dataMin = Math.min(...trend.map(item => item.cvr));
-  const dataMax = Math.max(...trend.map(item => item.cvr));
-  const range = Math.max(dataMax - dataMin, 0.008);
-  const yMin = Math.max(0, dataMin - range * .20);
-  const yMax = dataMax + range * .20;
-  const x = index => all.length === 1 ? (width + left - right) / 2 : left + index * (width - left - right) / (all.length - 1);
-  const y = value => top + (height - top - bottom) * (yMax - value) / (yMax - yMin);
-  const grid = Array.from({length: 4}, (_, index) => {
-    const value = yMin + (yMax - yMin) * index / 3;
-    return `<line x1="${left}" x2="${width - right}" y1="${y(value)}" y2="${y(value)}" class="gridline"/><text class="axis" x="${left - 7}" y="${y(value) + 4}" text-anchor="end">${fmtRate(value)}</text>`;
+  if (!listOf(view.state.trend).slice(-12).some(item => Number.isFinite(item.cvr))) {
+    return empty("最近暂无可比 CVR 记录");
+  }
+  return `<div class="chart cvr-chart" data-cvr-chart>
+    <p class="cvr-axis-title">商品池 CVR（%）</p>
+    <div class="cvr-plot" data-cvr-plot><div data-cvr-surface></div>
+      <div class="cvr-tooltip" id="cvr-trend-tooltip" data-cvr-tooltip role="tooltip" hidden></div>
+    </div>
+  </div>`;
+}
+
+function cvrPlot(items, width) {
+  const values = items.map(item => item.cvr).filter(Number.isFinite);
+  const min = Math.min(...values), max = Math.max(...values);
+  const pad = Math.min(CVR_TICK_STEP, Math.max(0.00075, (max - min) * 0.1));
+  const minTick = Math.max(0, Math.floor((min - pad) / CVR_TICK_STEP));
+  const maxTick = Math.max(minTick + 2, Math.ceil((max + pad) / CVR_TICK_STEP));
+  const tickCount = maxTick - minTick;
+  const left = CVR_AXIS_LEFT, right = width - 23, top = 19;
+  const plotHeight = Math.max(width < 400 ? 260 : 165, tickCount * 18);
+  const base = top + plotHeight, height = base + 28;
+  const last = items.length - 1;
+  const distance = last ? (right - left) / last : right - left;
+  const x = index => last ? left + index * distance : (left + right) / 2;
+  const y = value => top + plotHeight * (maxTick - value / CVR_TICK_STEP) / tickCount;
+  const latest = items.findLastIndex(item => Number.isFinite(item.cvr));
+  const stride = Math.max(1, Math.ceil(43 / distance));
+
+  const grid = Array.from({length: tickCount + 1}, (_, index) => {
+    const tick = maxTick - index;
+    const position = top + plotHeight * index / tickCount;
+    return `<line x1="${left}" x2="${right}" y1="${position}" y2="${position}" class="gridline"/>
+      <text class="axis cvr-axis-value" x="${left - 8}" y="${position}" text-anchor="end" dominant-baseline="middle">${(tick / 2).toFixed(1)}%</text>`;
   }).join("");
   const segments = [[]];
-  const dots = all.map((item, index) => {
+  const dots = items.map((item, index) => {
     if (!Number.isFinite(item.cvr)) {
       if (segments.at(-1).length) segments.push([]);
       return "";
     }
-    const cx = x(index), cy = y(item.cvr), latest = index === all.length - 1;
+    const cx = x(index), cy = y(item.cvr);
     segments.at(-1).push([cx, cy]);
-    return `<circle cx="${cx}" cy="${cy}" r="${latest ? 5 : 3}" fill="${latest ? "#146653" : "#fff"}" stroke="#146653" stroke-width="${latest ? 2 : 1.5}"><title>周期 ${escapeHtml(item.cycle)} · ${escapeHtml(item.date)} · ${fmtRate(item.cvr)}</title></circle>`;
+    return `<circle cx="${cx}" cy="${cy}" r="${index === latest ? 5 : 3}" class="cvr-point${index === latest ? " is-latest" : ""}" data-cvr-point="${index}"/>`;
   }).join("");
   const paths = segments.filter(points => points.length > 1).map(points => {
     const line = points.map(point => point.join(",")).join(" ");
-    const base = height - bottom;
-    return `<polygon points="${points[0][0]},${base} ${line} ${points.at(-1)[0]},${base}" fill="url(#trend-fill)"/><polyline points="${line}" fill="none" stroke="#146653" stroke-width="2.3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+    return `<polygon points="${points[0][0]},${base} ${line} ${points.at(-1)[0]},${base}" fill="url(#trend-fill)"/>
+      <polyline points="${line}" class="cvr-line"/>`;
   }).join("");
-  const ticks = all.map((item, index) => (all.length <= 8 || index % 2 === 0 || index === all.length - 1)
-    ? `<text class="axis" x="${x(index)}" y="${height - 9}" text-anchor="middle">${escapeHtml(item.cycle)}</text>` : "").join("");
-  const dates = trend.map(item => `周期 ${item.cycle} ${fmtRate(item.cvr)}`).join("，");
-  return `<div class="chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(dates)}"><defs><linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#d9efe6"/><stop offset="1" stop-color="#f4faf7"/></linearGradient></defs>${grid}${ticks}${paths}${dots}</svg></div>`;
+  const dates = items.map((item, index) => {
+    if (index && index !== last && (index % stride || last - index < stride)) return "";
+    return `<text class="axis cvr-axis-date" x="${x(index)}" y="${height - 9}" text-anchor="middle">${escapeHtml(item.date.slice(5).replace("-", "/"))}</text>`;
+  }).join("");
+  const hits = items.map(({date, cvr}, index) => {
+    const cx = x(index);
+    const from = index ? (x(index - 1) + cx) / 2 : Math.max(0, left - 10);
+    const to = index < last ? (x(index + 1) + cx) / 2 : width;
+    return `<rect x="${from}" width="${to - from}" y="0" height="${height}" fill="transparent"
+      data-cvr-day="${index}" data-cvr-date="${escapeHtml(date)}" data-cvr-x="${cx}" tabindex="0"
+      aria-label="${escapeHtml(`${date}，商品池 CVR ${fmtRate(cvr)}`)}"/>`;
+  }).join("");
+  const current = items[latest];
+  const labelOnLeft = x(latest) - left >= 64;
+  const label = `<text class="cvr-latest-label" x="${x(latest) + (labelOnLeft ? -7 : 7)}" y="${y(current.cvr) - 9}" text-anchor="${labelOnLeft ? "end" : "start"}">${fmtRate(current.cvr)}</text>`;
+  return `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="group" aria-label="商品池 CVR 趋势">
+    <defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#d9efe6"/><stop offset="1" stop-color="#f4faf7"/></linearGradient></defs>
+    ${grid}${paths}<line class="cvr-guide" data-cvr-guide y1="${top}" y2="${base}" visibility="hidden"/>
+    ${dots}${label}${dates}${hits}
+  </svg>`;
+}
+
+function getCvrTrendDetails(cycle) {
+  if (cvrDetailsRequest?.cycle === cycle) return cvrDetailsRequest.result;
+  const result = api("cvr-trend-details").then(report => {
+    if (report.cycle !== cycle) throw new Error("趋势口径对应的日期已更新");
+    return new Map(listOf(report.periods).map(day => [day.date, day]));
+  }).catch(() => {
+    if (cvrDetailsRequest?.cycle === cycle) cvrDetailsRequest = null;
+    return new Map();
+  });
+  cvrDetailsRequest = {cycle, result};
+  return result;
+}
+
+function cvrTooltipContent(day, previous, details) {
+  const delta = Number.isFinite(day.cvr) && Number.isFinite(previous?.cvr) ? day.cvr - previous.cvr : null;
+  const relative = delta !== null && previous.cvr > 0 ? delta / previous.cvr : null;
+  const signed = (value, formatted) => value > 0 ? `+${formatted}` : formatted;
+  const rows = [
+    ["当日商品池 CVR", fmtRate(day.cvr)], ["昨日商品池 CVR", fmtRate(previous?.cvr)],
+    ["较昨日变化", delta === null ? "—" : signed(delta, `${(delta * 100).toFixed(2)} 个百分点`)],
+    ["较昨日相对变化率", relative === null ? "—" : signed(relative, fmtRate(relative))],
+    ["可比商品数量", fmtNumber(details?.comparable_products)],
+    ["可比样本 Sessions", fmtNumber(details?.comparable_sessions)],
+    ["可比样本订购件数", fmtNumber(details?.units)],
+  ];
+  return `<strong class="cvr-tooltip-date">${escapeHtml(day.date)}</strong><dl>
+    ${rows.map(([label, value]) => `<div><dt>${label}</dt><dd class="number">${value}</dd></div>`).join("")}
+  </dl>`;
+}
+
+function positionCvrTooltip(plot, tooltip, hit, point) {
+  const bounds = plot.getBoundingClientRect();
+  const baseline = Number(plot.querySelector("[data-cvr-guide]").getAttribute("y2"));
+  const x = bounds.left + Number(hit.dataset.cvrX);
+  const y = bounds.top + (point ? Number(point.getAttribute("cy")) : 19);
+  // Keep the percentage and date axes outside the tooltip's placement area.
+  let area = {
+    left: Math.max(bounds.left + CVR_AXIS_LEFT, 0) + 4,
+    right: Math.min(bounds.right, document.documentElement.clientWidth) - 4,
+    top: Math.max(bounds.top, topbar.getBoundingClientRect().bottom, 0) + 4,
+    bottom: Math.min(bounds.top + baseline, document.documentElement.clientHeight) - 4,
+  };
+  const widthOf = box => box.right - box.left;
+  const heightOf = box => box.bottom - box.top;
+  tooltip.hidden = widthOf(area) <= 0 || heightOf(area) <= 0;
+  if (tooltip.hidden) return;
+  tooltip.style.maxWidth = `${widthOf(area)}px`;
+  tooltip.style.maxHeight = "none";
+  const naturalWidth = tooltip.offsetWidth, naturalHeight = tooltip.offsetHeight;
+  const place = (box, width, height) => ({
+    left: Math.min(Math.max(box.left, x + width + 11 <= box.right ? x + 11 : x - width - 11), box.right - width),
+    top: Math.min(Math.max(box.top, y - height / 2), box.bottom - height),
+  });
+  const label = plot.querySelector(".cvr-latest-label").getBoundingClientRect();
+  const first = place(area, naturalWidth, Math.min(naturalHeight, heightOf(area)));
+  if (first.left < label.right + 5 && first.left + naturalWidth > label.left - 5
+      && first.top < label.bottom + 5 && Math.min(first.top + naturalHeight, area.bottom) > label.top - 5) {
+    const aroundLabel = [
+      {...area, right: Math.min(area.right, label.left - 5)},
+      {...area, left: Math.max(area.left, label.right + 5)},
+      {...area, bottom: Math.min(area.bottom, label.top - 5)},
+      {...area, top: Math.max(area.top, label.bottom + 5)},
+    ].filter(box => widthOf(box) >= Math.min(naturalWidth, 180) && heightOf(box) >= 48);
+    area = aroundLabel.find(box => widthOf(box) >= naturalWidth && heightOf(box) >= naturalHeight)
+      || aroundLabel.sort((a, b) => heightOf(b) - heightOf(a))[0] || area;
+  }
+  tooltip.style.maxWidth = `${widthOf(area)}px`;
+  tooltip.style.maxHeight = `${heightOf(area)}px`;
+  const pos = place(area, tooltip.offsetWidth, tooltip.offsetHeight);
+  tooltip.style.left = `${pos.left - bounds.left}px`;
+  tooltip.style.top = `${pos.top - bounds.top}px`;
+}
+
+function mountCvrChart() {
+  cvrChartView?.observer.disconnect();
+  cvrChartView = null;
+  const chart = main.querySelector("[data-cvr-chart]");
+  if (!chart) return;
+
+  const plot = chart.querySelector("[data-cvr-plot]");
+  const surface = chart.querySelector("[data-cvr-surface]");
+  const tooltip = chart.querySelector("[data-cvr-tooltip]");
+  const dayTime = date => Date.parse(`${date}T00:00:00Z`);
+  const all = listOf(view.state.trend);
+  const days = all.slice(-12);
+  const byDay = new Map(all.map(day => [dayTime(day.date), day]));
+  const cycle = view.state.cycle;
+  const scan = view.state.scan;
+  const current = {
+    comparable_products: Array.isArray(scan?.rows) ? scan.rows.filter(row => Number.isFinite(row.cvr)).length : undefined,
+    comparable_sessions: scan?.summary?.comparable_sessions,
+    units: scan?.summary?.units,
+  };
+  let details = new Map();
+  let active = null, point = null, width = 0;
+
+  function positionTooltip() {
+    if (active) positionCvrTooltip(plot, tooltip, active, point);
+  }
+  function hideTooltip() {
+    active?.removeAttribute("aria-describedby");
+    point?.classList.remove("is-active");
+    surface.querySelector("[data-cvr-guide]")?.setAttribute("visibility", "hidden");
+    tooltip.hidden = true;
+    active = point = null;
+  }
+  function showTooltip(hit) {
+    if (!hit) return;
+    if (active !== hit) hideTooltip();
+    active = hit;
+    const index = Number(hit.dataset.cvrDay);
+    const day = days[index];
+    point = surface.querySelector(`[data-cvr-point="${index}"]`);
+    point?.classList.add("is-active");
+    const guide = surface.querySelector("[data-cvr-guide]");
+    guide.setAttribute("x1", hit.dataset.cvrX);
+    guide.setAttribute("x2", hit.dataset.cvrX);
+    guide.setAttribute("visibility", "visible");
+    hit.setAttribute("aria-describedby", tooltip.id);
+    const previous = byDay.get(dayTime(day.date) - DAY_MILLISECONDS);
+    tooltip.innerHTML = cvrTooltipContent(day, previous, details.get(day.date) || (day.cycle === cycle ? current : null));
+    positionTooltip();
+  }
+  function draw() {
+    if (plot.clientWidth <= 0 || plot.clientWidth === width) return;
+    const selected = active?.dataset.cvrDay;
+    const focused = active === document.activeElement;
+    hideTooltip();
+    width = plot.clientWidth;
+    surface.innerHTML = cvrPlot(days, width);
+    if (selected != null) {
+      const hit = surface.querySelector(`[data-cvr-day="${selected}"]`);
+      if (focused) hit?.focus({preventScroll: true});
+      else showTooltip(hit);
+    }
+  }
+
+  draw();
+  const observer = new ResizeObserver(draw);
+  observer.observe(plot);
+  cvrChartView = {observer, positionTooltip};
+  plot.addEventListener("pointerover", event => {
+    const hit = event.target.closest("[data-cvr-day]");
+    if (hit) showTooltip(hit);
+    else hideTooltip();
+  });
+  plot.addEventListener("pointerleave", hideTooltip);
+  plot.addEventListener("focusin", event => showTooltip(event.target.closest("[data-cvr-day]")));
+  plot.addEventListener("focusout", hideTooltip);
+  plot.addEventListener("keydown", event => {
+    if (event.key === "Escape") hideTooltip();
+    if (!tooltip.hidden && tooltip.scrollHeight > tooltip.clientHeight && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+      event.preventDefault();
+      tooltip.scrollTop += event.key === "ArrowUp" ? -24 : 24;
+    }
+  });
+  plot.addEventListener("wheel", event => {
+    if (tooltip.hidden || tooltip.scrollHeight <= tooltip.clientHeight) return;
+    const box = tooltip.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) return;
+    const before = tooltip.scrollTop;
+    tooltip.scrollTop += event.deltaY;
+    if (tooltip.scrollTop !== before) event.preventDefault();
+  }, {passive: false});
+  getCvrTrendDetails(cycle).then(periods => {
+    if (!chart.isConnected) return;
+    details = periods;
+    showTooltip(active);
+  });
 }
 
 function priorityItems() {
@@ -254,7 +467,9 @@ function overview() {
     kpi("商品池 Sessions", fmtNumber(totals.total_sessions), `${fmtNumber(totals.units)} 件可比样本订购量`, "people", "neutral")].join("");
   return `${heading("经营监控中心", "监控商品池转化表现，按潜在整体 CVR 改善贡献处理异常。", modelTag(view.state.model_mode))}
     <div class="kpi-grid">${top}</div>
-    <div class="dashboard-grid">${panel("商品池 CVR 趋势", chart(), "可比样本订购件数 ÷ 可比样本 Sessions", tag(`最近 ${Math.min(listOf(view.state.trend).length, 12)} 期`, "good"), false)}
+    <div class="dashboard-grid">${panel("商品池 CVR 趋势", chart(),
+      "可比样本订购件数 ÷ 可比样本 Sessions<br>按日统计 · 纳入美国站详情页 Sessions 大于 0、订购件数有效且口径一致的商品。",
+      tag(`最近 ${Math.min(listOf(view.state.trend).length, 12)} 天`, "good"), false)}
     ${panel("优先诊断", priorityItems(), "按潜在整体 CVR 改善贡献排序", '<a class="text-link nowrap" href="#anomalies">查看全部 →</a>', false)}</div>
     ${panel("商品池状态", '<div id="product-table">' + renderProducts() + '</div>', "在商品行发起人工诊断或查看当期结果。", productFilters(), false)}`;
 }
@@ -1043,6 +1258,8 @@ new ResizeObserver(() => {
 }).observe(topbar);
 window.addEventListener("scroll", updateStickyRecordPosition, {passive: true});
 window.addEventListener("resize", updateStickyRecordPosition);
+window.addEventListener("scroll", () => cvrChartView?.positionTooltip(), {passive: true});
+window.addEventListener("resize", () => cvrChartView?.positionTooltip());
 window.addEventListener("hashchange", render);
 render();
 refresh(true);

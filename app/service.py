@@ -127,6 +127,27 @@ class Workbench:
             return "本周期模型成本预算不足"
         return None
 
+    def cvr_trend_details(self):
+        with self.store.connect() as db:
+            db.execute("BEGIN")
+            cycle = self.store.meta(db, "cycle")
+            saved_periods = db.execute(
+                """SELECT * FROM monitoring_periods
+                   WHERE cycle BETWEEN ? AND ? ORDER BY cycle""", (max(1, cycle - 11), cycle),
+            )
+            periods = []
+            for period in saved_periods:
+                scan = self._calculate_scan(db, period["cycle"], period)
+                summary = scan["summary"]
+                periods.append({
+                    "cycle": period["cycle"],
+                    "date": period["date"],
+                    "comparable_products": sum(row["cvr"] is not None for row in scan["rows"]),
+                    "comparable_sessions": summary["comparable_sessions"],
+                    "units": summary["units"],
+                })
+        return {"cycle": cycle, "periods": periods}
+
     def state(self):
         with self.store.connect() as db:
             db.execute("BEGIN")
