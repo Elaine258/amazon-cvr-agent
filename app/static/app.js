@@ -20,6 +20,8 @@ const icons = {
   people: '<circle cx="8" cy="6.5" r="2.5"/><path d="M3.5 16v-1.5a3 3 0 0 1 3-3h3a3 3 0 0 1 3 3V16m1-11a2.5 2.5 0 0 1 0 4.8m1 1.9a3 3 0 0 1 2.5 3V16"/>',
   scan: '<path d="M16 7a6 6 0 0 0-10.3-1L4 8m0-4v4h4m-4 5a6 6 0 0 0 10.3 1l1.7-2m0 4v-4h-4"/>',
   next: '<path d="M3 10h13m-5-5 5 5-5 5"/>',
+  chevronDown: '<path d="m5 8 5 5 5-5"/>',
+  chevronUp: '<path d="m5 12 5-5 5 5"/>',
   calendar: '<rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M6.5 3v3m7-3v3M3 8.5h14"/>',
   photo: '<rect x="2.5" y="3" width="15" height="14" rx="2"/><path d="m3 14 4-4 3.5 3.5 2.5-2.5 4.5 4.5"/><circle cx="13.5" cy="7.5" r="1.5"/>',
 };
@@ -59,7 +61,7 @@ const productPhotoDialog = document.querySelector("#product-photo-dialog");
 const productPhotoPreview = document.querySelector("#product-photo-preview");
 const view = {
   state: null, selected: null, job: null, query: "", status: "", page: 1, size: 10, busy: false,
-  timer: null, error: null, settingsDraft: {}, decisionDrafts: {}, manualAsin: "",
+  timer: null, error: null, settingsDraft: {}, decisionDrafts: {}, manualAsin: "", agentTrace: null,
 };
 
 function escapeHtml(value) {
@@ -174,7 +176,11 @@ function render() {
   const jobNote = job && section !== "agent" ? `<div class="callout between" role="status"><div>${stateTag(jobStates, job.status)} ${escapeHtml(jobKinds[job.kind] || job.kind || "后台任务")} ${job.asin ? `· ${escapeHtml(job.asin)}` : ""}</div><a class="text-link nowrap" href="#agent">查看执行进度 →</a></div>` : "";
   const previousDebug = main.querySelector("[data-llm-debug-id]");
   const previousComparison = main.querySelector("[data-vision-compare]");
+  const previousTrace = main.querySelector("[data-agent-trace]");
+  const focused = document.activeElement;
+  if (section !== "agent") view.agentTrace = null;
   main.innerHTML = `<div class="stack">${jobNote}${pages[section](id)}</div>`;
+  if (previousTrace) restoreTraceInteraction(previousTrace, main.querySelector("[data-agent-trace]"), focused);
   const nextDebug = main.querySelector("[data-llm-debug-id]");
   if (nextDebug && previousDebug?.dataset.llmDebugId === nextDebug.dataset.llmDebugId) {
     nextDebug.replaceWith(previousDebug);
@@ -339,6 +345,76 @@ function trace(events) {
     return `<li>${tag(eventKinds[type] || type, /error|failed/.test(type) ? "bad" : "info")}<small class="event-index">${time ? escapeHtml(fmtTime(time)) : (elapsed || index + 1)}${event.asin ? ` · ${escapeHtml(event.asin)}` : ""}</small><p>${escapeHtml(event.message || event.summary || "")}</p>
       ${payload !== undefined && payload !== null ? `<details><summary>事件数据</summary><pre class="evidence-facts">${escapeHtml(JSON.stringify(payload, null, 2))}</pre></details>` : ""}</li>`;
   }).join("")}</ol>`;
+}
+
+function traceButtonLabel(expanded) {
+  return `${expanded ? "收起" : "展开"} ${icon(expanded ? "chevronUp" : "chevronDown", 14)}`;
+}
+
+function agentTracePanel({key, events, detail, status, elapsed, inProgress = false, error}) {
+  if (view.agentTrace?.key !== key || view.agentTrace.inProgress !== inProgress) {
+    view.agentTrace = {key, inProgress, expanded: inProgress};
+  }
+  const {expanded} = view.agentTrace;
+  const duration = Number.isFinite(elapsed) && elapsed >= 0 ? `${elapsed.toFixed(2)} 秒` : "—";
+  return `<section class="panel agent-trace" data-agent-trace="${escapeHtml(key)}">
+    <div class="panel-head"><div><h2>执行轨迹</h2><p>${escapeHtml(detail)}</p></div>
+      <button type="button" class="button small" data-command="toggle-agent-trace" aria-expanded="${expanded}" aria-controls="agent-trace-timeline">${traceButtonLabel(expanded)}</button></div>
+    <div class="panel-content">
+      <div class="agent-trace-summary tags" data-agent-trace-summary>
+        <span>事件 <strong class="number">${fmtNumber(listOf(events).length)} 条</strong></span>
+        <span>耗时 <strong class="number">${duration}</strong></span>${status}
+      </div>
+      ${error ? callout(error, "error") : ""}
+      <div class="agent-trace-timeline" id="agent-trace-timeline" data-agent-trace-timeline${expanded ? "" : " inert"}>
+        <div class="agent-trace-clip"><div class="agent-trace-events">${trace(events)}</div></div>
+      </div>
+    </div></section>`;
+}
+
+function toggleAgentTrace(button) {
+  const timeline = document.getElementById(button.getAttribute("aria-controls"));
+  const expanded = !view.agentTrace.expanded;
+  view.agentTrace.expanded = expanded;
+  button.setAttribute("aria-expanded", expanded);
+  button.innerHTML = traceButtonLabel(expanded);
+  timeline.inert = !expanded;
+}
+
+function restoreTraceInteraction(previous, current, focused) {
+  if (!current) return;
+  const previousEvents = Array.from(previous.querySelectorAll("[data-agent-trace-timeline] details"));
+  const currentEvents = current.querySelectorAll("[data-agent-trace-timeline] details");
+  const sameTrace = previous.dataset.agentTrace === current.dataset.agentTrace;
+  if (sameTrace) previousEvents.forEach((event, index) => {
+    if (event.open && currentEvents[index]) currentEvents[index].open = true;
+  });
+  if (previous.contains(focused)) {
+    const index = previousEvents.findIndex(event => event.querySelector("summary") === focused);
+    const eventSummary = sameTrace && view.agentTrace.expanded ? currentEvents[index]?.querySelector("summary") : null;
+    (eventSummary || current.querySelector('[data-command="toggle-agent-trace"]')).focus({preventScroll: true});
+  }
+}
+
+function jobTracePanel(job, inProgress) {
+  const events = listOf(job.events);
+  const start = events.find(event => (event.type || event.event) === "job_start");
+  const started = Date.parse(start?.at || job.created_at);
+  const ended = inProgress ? Date.now() : Date.parse(job.ended_at || events.at(-1)?.at);
+  const task = jobKinds[job.kind] || job.kind || "系统任务";
+  return agentTracePanel({
+    key: `job:${job.id}`, events, inProgress, error: job.error,
+    detail: job.asin ? `${task} · 商品 ${job.asin}` : task,
+    status: stateTag(jobStates, job.status),
+    elapsed: Math.max(0, (ended - started) / 1000),
+  });
+}
+
+function diagnosisTraceDuration(result, job) {
+  const recorded = result.usage?.elapsed_seconds ?? result.usage?.seconds;
+  if (Number.isFinite(recorded)) return recorded;
+  const saved = listOf(job?.events).find(event => event.type === "diagnosis_saved" && event.payload?.diagnosis_id === result.id);
+  return (Date.parse(saved?.at) - Date.parse(result.created_at)) / 1000;
 }
 
 function evidenceList(items) {
@@ -532,22 +608,30 @@ async function loadDebug(details) {
 }
 
 function agent(id) {
-  const result = recordFor(id);
   const active = view.state.active_job;
-  const job = !id ? active || (view.job ? listOf(view.state.jobs).find(entry => entry.id === view.job) : null) : null;
-  const chosenAsin = job?.asin || result?.asin;
+  const jobs = listOf(view.state.jobs);
+  const job = !id ? active || jobs.find(entry => entry.id === view.job)
+    || jobs.find(entry => `job:${entry.id}` === view.agentTrace?.key) : null;
+  const inProgress = job?.status === "running" || job?.status === "queued";
+  const result = job && !inProgress ? allHistory().find(record => record.job_id === job.id) : recordFor(id);
   let detail = "";
-  if (job?.status === "running" || job?.status === "queued") {
-    detail = panel(`正在执行 · ${escapeHtml(jobKinds[job.kind] || job.kind || "诊断")}`, trace(job.events), chosenAsin ? `商品 ${escapeHtml(chosenAsin)}` : "正在处理商品池中的调度任务。", stateTag(jobStates, job.status));
+  if (inProgress) {
+    detail = jobTracePanel(job, true);
   } else if (result) {
     detail = `<div class="detail-stack">${panel(productWithPhoto(result.asin, escapeHtml(product(result.asin).name || result.asin)), `${resultHeader(result)}${usage(result.usage)}`, escapeHtml(result.asin), `<a class="button small" href="#decisions/${encodeURIComponent(result.id)}">查看决策建议 ${icon("next", 14)}</a>`)}
       ${diagnosisVision(result)}
       ${debugPanel(result)}
-      ${panel("执行轨迹", trace(result.trace), "调查计划、工具调用、证据提取和停止事件。")}
+      ${agentTracePanel({
+        key: `diagnosis:${result.id}`, events: result.trace,
+        detail: "调查计划、工具调用、证据提取和停止事件。",
+        status: stateTag(resultStatuses, result.status),
+        elapsed: diagnosisTraceDuration(result, jobs.find(entry => entry.id === result.job_id)),
+      })}
       ${panel("调查证据", evidenceList(result.evidence))}</div>`;
   } else if (job) {
-    detail = panel("最近一项任务", `${job.error ? callout(job.error, "error") : ""}${trace(job.events)}`, escapeHtml(jobKinds[job.kind] || job.kind || "系统任务"), stateTag(jobStates, job.status));
+    detail = jobTracePanel(job, false);
   } else {
+    view.agentTrace = null;
     detail = panel("调查详情", empty("在异常管理中心发起诊断，或扫描商品池以触发自动诊断。"));
   }
   return `${heading("Agent 诊断中心", "跟踪调查进度，检查每次工具调用和取得的证据。", active && id ? '<a class="button" href="#agent">查看进行中任务</a>' : modelTag(view.state.model_mode))}
@@ -717,7 +801,8 @@ async function refresh(initial = false) {
     }
     view.state = next;
     view.error = null;
-    if (initial || !document.activeElement?.matches("input, select, textarea, summary")) render();
+    const focused = document.activeElement;
+    if (initial || !focused?.matches("input, select, textarea, summary") || focused.closest("[data-agent-trace]")) render();
     else renderChrome();
   } catch (error) {
     if (!view.state) {
@@ -855,6 +940,7 @@ document.addEventListener("click", event => {
   if (button.dataset.command === "advance") mutate("advance", {});
   if (button.dataset.productPhoto) openProductPhoto(button.dataset.productPhoto);
   if (button.dataset.command === "close-product-photo") productPhotoDialog.close();
+  if (button.dataset.command === "toggle-agent-trace") toggleAgentTrace(button);
   if (button.dataset.diagnose) diagnose(button.dataset.diagnose);
   if (button.dataset.page) { view.page = Number(button.dataset.page); updateProducts(); }
 });
