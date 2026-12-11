@@ -55,11 +55,13 @@ def catalog(seed):
     """Return the fictional catalog, with stable identities across cycles."""
     products = {}
     for index in range(1, 101):
-        name, category, nominal_price = PRODUCTS[(index - 1) % len(PRODUCTS)]
+        base_index = (index - 1) % len(PRODUCTS)
+        name, category, nominal_price = PRODUCTS[base_index]
         variant = FINISHES[(index - 1) // len(PRODUCTS)]
         asin = _asin(index)
         products[asin] = {
             "asin": asin,
+            "reference_image_asin": asin,
             "name": f"{name} · {variant}" if index > len(PRODUCTS) else name,
             "category": category,
             "marketplace": "US",

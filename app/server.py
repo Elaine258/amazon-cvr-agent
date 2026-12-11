@@ -15,11 +15,13 @@ from .vision import MAX_UPLOAD_JSON_BYTES, asset_path
 
 
 STATIC_ROOT = Path(__file__).resolve().parent / "static"
+REFERENCE_IMAGE_ROOT = ROOT / "data" / "product-images" / "reference"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
           "/style.css": ("style.css", "text/css; charset=utf-8"),
           "/app.js": ("app.js", "application/javascript; charset=utf-8")}
 DEBUG_PATH = re.compile(r"/api/diagnoses/([0-9]{1,18})/debug")
 VISION_DEBUG_PATH = re.compile(r"/api/vision/comparisons/(vision-[a-f0-9]{32})/(debug|images/(historical|current))")
+REFERENCE_IMAGE_PATH = re.compile(r"/product-images/(SIM[0-9]{7})\.jpg")
 
 
 @contextmanager
@@ -114,6 +116,19 @@ class Handler(BaseHTTPRequestHandler):
         elif path in ASSETS:
             filename, content_type = ASSETS[path]
             self._reply(200, (STATIC_ROOT / filename).read_bytes(), content_type)
+        elif match := REFERENCE_IMAGE_PATH.fullmatch(path):
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self._json(403, {"error": "请从本工作台查看商品参考图。"})
+                return
+            if match[1] in workbench.catalog:
+                try:
+                    photo = (REFERENCE_IMAGE_ROOT / f"{match[1]}.jpg").read_bytes()
+                except OSError:
+                    pass
+                else:
+                    self._reply(200, photo, "image/jpeg")
+                    return
+            self._json(404, {"error": "没有可用的商品参考图。"})
         elif path.startswith("/vision-assets/") and getattr(workbench, "vision", None):
             image = asset_path(path.removeprefix("/vision-assets/"))
             if image is not None and image.is_file():

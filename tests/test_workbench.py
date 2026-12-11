@@ -37,6 +37,13 @@ class WorkbenchTests(unittest.TestCase):
         self.app.submit(kind, asin)
         return self.wait()
 
+    def test_each_catalog_product_has_its_own_reference_image(self):
+        catalog = self.app.state()["catalog"]
+        expected = {f"SIM{index:07d}" for index in range(1, 101)}
+        self.assertEqual(set(catalog), expected)
+        self.assertEqual({asin: product["reference_image_asin"] for asin, product in catalog.items()},
+                         {asin: asin for asin in expected})
+
     def test_auto_picks_impact_ranked_anomalies_once_and_queues_remaining(self):
         state = self.run_job("monitor")
         self.assertEqual(len(state["scan"]["rows"]), 100)

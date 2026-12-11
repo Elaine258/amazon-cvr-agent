@@ -27,6 +27,14 @@
       </main>
     </div>
   </div>
+  <dialog id="product-photo-dialog" class="product-photo-dialog" aria-labelledby="product-photo-title" aria-describedby="product-photo-note">
+    <div class="between">
+      <h2 id="product-photo-title">商品参考图</h2>
+      <button type="button" class="button small" data-command="close-product-photo" autofocus>关闭</button>
+    </div>
+    <div id="product-photo-preview"></div>
+    <p id="product-photo-note" class="quiet"></p>
+  </dialog>
   <div class="notice-stack" id="notices" aria-live="polite" aria-atomic="false"></div>
 </body>
 </html>

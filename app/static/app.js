@@ -21,6 +21,7 @@ const icons = {
   scan: '<path d="M16 7a6 6 0 0 0-10.3-1L4 8m0-4v4h4m-4 5a6 6 0 0 0 10.3 1l1.7-2m0 4v-4h-4"/>',
   next: '<path d="M3 10h13m-5-5 5 5-5 5"/>',
   calendar: '<rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M6.5 3v3m7-3v3M3 8.5h14"/>',
+  photo: '<rect x="2.5" y="3" width="15" height="14" rx="2"/><path d="m3 14 4-4 3.5 3.5 2.5-2.5 4.5 4.5"/><circle cx="13.5" cy="7.5" r="1.5"/>',
 };
 
 const monitorStatuses = {
@@ -54,6 +55,8 @@ const sufficiencyLabels = {supporting: ["有支持证据", "good"], insufficient
 const count = new Intl.NumberFormat("zh-CN");
 const percent = new Intl.NumberFormat("zh-CN", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const main = document.querySelector("#main");
+const productPhotoDialog = document.querySelector("#product-photo-dialog");
+const productPhotoPreview = document.querySelector("#product-photo-preview");
 const view = {
   state: null, selected: null, job: null, query: "", status: "", page: 1, size: 10, busy: false,
   timer: null, error: null, settingsDraft: {}, decisionDrafts: {}, manualAsin: "",
@@ -84,6 +87,34 @@ function currentPage() {
   return {section: Object.hasOwn(sections, section) ? section : "overview", id: id || null};
 }
 function product(asin) { return view.state?.catalog?.[asin] || {}; }
+function productPhotoUrl(asin) {
+  const imageAsin = product(asin).reference_image_asin;
+  return /^SIM[0-9]{7}$/.test(imageAsin) ? `/product-images/${imageAsin}.jpg` : "";
+}
+function productPhotoFrame(url, size, name = "") {
+  const preview = size === 800;
+  return `<span class="product-photo-frame">
+    <span class="product-photo-placeholder" aria-hidden="true">${icon("photo", preview ? 42 : 22)}${preview ? "暂无商品图片" : ""}</span>
+    ${url ? `<img data-product-photo-image src="${url}" width="${size}" height="${size}" alt="${escapeHtml(name)}"${preview ? "" : ' loading="lazy"'} decoding="async">` : ""}
+  </span>`;
+}
+function productThumbnail(asin) {
+  const url = productPhotoUrl(asin);
+  const photo = productPhotoFrame(url, 64);
+  if (!url) return photo;
+  const name = escapeHtml(product(asin).name || asin);
+  return `<button type="button" class="product-photo-button" data-product-photo="${escapeHtml(asin)}" aria-haspopup="dialog" aria-label="查看商品参考图 · ${name}">${photo}</button>`;
+}
+function productWithPhoto(asin, label) {
+  return `<span class="product-with-photo">${productThumbnail(asin)}<span class="product-with-photo-label">${label}</span></span>`;
+}
+function openProductPhoto(asin) {
+  const name = product(asin).name || asin;
+  document.querySelector("#product-photo-title").textContent = `${name} · 商品参考图`;
+  document.querySelector("#product-photo-note").textContent = `商品展示参考图 · ${asin}`;
+  productPhotoPreview.innerHTML = productPhotoFrame(productPhotoUrl(asin), 800, `${name}的参考图`);
+  productPhotoDialog.showModal();
+}
 function asins() { return listOf(view.state?.scan?.rows); }
 function ranked() { return listOf(view.state?.scan?.ranked); }
 function allHistory() { return listOf(view.state?.history).slice().sort((a, b) => (b.cycle - a.cycle) || String(b.created_at).localeCompare(String(a.created_at))); }
@@ -198,7 +229,7 @@ function chart() {
 
 function priorityItems() {
   const items = ranked().slice(0, 4);
-  return items.length ? `<ol class="priority-list">${items.map((row, index) => `<li><span class="rank">${fmtNumber(row.priority ?? index + 1)}</span><div><a class="priority-name text-link" href="#anomalies/${encodeURIComponent(row.asin)}">${escapeHtml(product(row.asin).name || row.asin)}</a><span class="priority-id">${escapeHtml(row.asin)}</span></div><div class="priority-value number">${points(row.contribution, 3)}<small>潜在贡献</small></div></li>`).join("")}</ol>` : empty("当前周期未识别到转化异常");
+  return items.length ? `<ol class="priority-list">${items.map((row, index) => `<li><span class="rank">${fmtNumber(row.priority ?? index + 1)}</span>${productWithPhoto(row.asin, `<a class="priority-name text-link" href="#anomalies/${encodeURIComponent(row.asin)}">${escapeHtml(product(row.asin).name || row.asin)}</a><span class="priority-id">${escapeHtml(row.asin)}</span>`)}<div class="priority-value number">${points(row.contribution, 3)}<small>潜在贡献</small></div></li>`).join("")}</ol>` : empty("当前周期未识别到转化异常");
 }
 
 function overview() {
@@ -243,7 +274,7 @@ function renderProducts() {
   view.page = Math.max(1, Math.min(view.page, pageCount));
   const start = (view.page - 1) * view.size;
   const subset = rows.slice(start, start + view.size);
-  const body = subset.map(row => `<tr><td class="product-cell"><strong>${escapeHtml(product(row.asin).name || row.asin)}</strong><small>${escapeHtml(row.asin)}${product(row.asin).category ? ` · ${escapeHtml(product(row.asin).category)}` : ""}</small></td>
+  const body = subset.map(row => `<tr><td class="product-cell">${productWithPhoto(row.asin, `<strong>${escapeHtml(product(row.asin).name || row.asin)}</strong><small>${escapeHtml(row.asin)}${product(row.asin).category ? ` · ${escapeHtml(product(row.asin).category)}` : ""}</small>`)}</td>
     <td>${stateTag(monitorStatuses, row.status)}${row.status === "insufficient" && row.quality ? `<small class="skip-reason">${escapeHtml(row.quality)}</small>` : ""}</td><td class="number">${fmtNumber(row.sessions)}</td><td class="number">${fmtNumber(row.units)}</td><td class="number ${row.status === "anomaly" ? "negative" : ""}">${fmtRate(row.cvr)}</td>
     <td class="number">${fmtRate(row.baseline)}</td><td class="number">${fmtRate(row.lcl)}</td><td>${rowAction(row)}</td></tr>`).join("");
   return `<div class="table-scroll"><table aria-label="商品池状态"><thead><tr><th>商品 / ASIN</th><th>监控状态</th><th>Sessions</th><th>订购件数</th><th>当前 CVR</th><th>历史基准</th><th>异常下限</th><th>操作</th></tr></thead><tbody>${body}</tbody></table></div>
@@ -257,7 +288,7 @@ function anomalies(id) {
   const body = rows.map(row => {
     const status = row.diagnostic_status || (hasDiagnosis(row) ? "diagnosed" : "pending");
     const episode = row.episode;
-    return `<tr ${row === target ? 'class="selected-row"' : ""}><td><span class="rank">${fmtNumber(row.priority)}</span></td><td class="product-cell"><strong>${escapeHtml(product(row.asin).name || row.asin)}</strong><small>${escapeHtml(row.asin)}${episode?.status === "open" ? ` · 持续 ${fmtNumber(episode.duration_cycles)} 期` : ""}</small></td>
+    return `<tr ${row === target ? 'class="selected-row"' : ""}><td><span class="rank">${fmtNumber(row.priority)}</span></td><td class="product-cell">${productWithPhoto(row.asin, `<strong>${escapeHtml(product(row.asin).name || row.asin)}</strong><small>${escapeHtml(row.asin)}${episode?.status === "open" ? ` · 持续 ${fmtNumber(episode.duration_cycles)} 期` : ""}</small>`)}</td>
       <td class="number negative">${fmtRate(row.cvr)}</td><td class="number">${fmtRate(row.baseline)}</td><td class="number">${fmtRate(row.lcl)}</td><td class="number">${fmtNumber(row.sessions)}</td><td class="number positive">${points(row.contribution, 3)}</td>
       <td>${stateTag(diagnosticStatuses, status)}${row.auto_skip_reason ? `<small class="skip-reason">${escapeHtml(row.auto_skip_reason)}</small>` : ""}</td><td>${rowAction(row)}</td></tr>`;
   }).join("");
@@ -277,7 +308,12 @@ function recordFor(id) {
 
 function recordList(page, selected, records = allHistory()) {
   if (!records.length) return empty("暂无诊断记录");
-  const recordLinks = records.map(result => `<a class="record" href="#${page}/${encodeURIComponent(result.id)}" aria-current="${result.id === selected?.id}"><div class="between"><strong>${escapeHtml(product(result.asin).name || result.asin)}</strong>${stateTag(resultStatuses, result.status)}</div><small>${escapeHtml(result.asin)} · 周期 ${fmtNumber(result.cycle)} · ${result.trigger === "manual" ? "人工" : "自动"}</small></a>`);
+  const recordLinks = records.map(result => {
+    const link = `<a class="record" href="#${page}/${encodeURIComponent(result.id)}" aria-current="${result.id === selected?.id}"><div class="between"><strong>${escapeHtml(product(result.asin).name || result.asin)}</strong>${stateTag(resultStatuses, result.status)}</div><small>${escapeHtml(result.asin)} · 周期 ${fmtNumber(result.cycle)} · ${result.trigger === "manual" ? "人工" : "自动"}</small></a>`;
+    return page === "agent" || page === "history"
+      ? `<div class="record-photo-row">${productThumbnail(result.asin)}${link}</div>`
+      : link;
+  });
   return `<div class="listbox" aria-label="诊断记录">${recordLinks.join("")}</div>`;
 }
 
@@ -504,7 +540,7 @@ function agent(id) {
   if (job?.status === "running" || job?.status === "queued") {
     detail = panel(`正在执行 · ${escapeHtml(jobKinds[job.kind] || job.kind || "诊断")}`, trace(job.events), chosenAsin ? `商品 ${escapeHtml(chosenAsin)}` : "正在处理商品池中的调度任务。", stateTag(jobStates, job.status));
   } else if (result) {
-    detail = `<div class="detail-stack">${panel(escapeHtml(product(result.asin).name || result.asin), `${resultHeader(result)}${usage(result.usage)}`, escapeHtml(result.asin), `<a class="button small" href="#decisions/${encodeURIComponent(result.id)}">查看决策建议 ${icon("next", 14)}</a>`)}
+    detail = `<div class="detail-stack">${panel(productWithPhoto(result.asin, escapeHtml(product(result.asin).name || result.asin)), `${resultHeader(result)}${usage(result.usage)}`, escapeHtml(result.asin), `<a class="button small" href="#decisions/${encodeURIComponent(result.id)}">查看决策建议 ${icon("next", 14)}</a>`)}
       ${diagnosisVision(result)}
       ${debugPanel(result)}
       ${panel("执行轨迹", trace(result.trace), "调查计划、工具调用、证据提取和停止事件。")}
@@ -570,12 +606,12 @@ function decisionPage(id) {
 function historyPage(id) {
   const result = recordFor(id);
   const recovered = listOf(view.state.recovery).slice().sort((a, b) => b.cycle - a.cycle);
-  const records = recovered.length ? `<div class="table-scroll"><table aria-label="指标恢复记录"><thead><tr><th>商品 / ASIN</th><th>恢复周期</th><th>日期</th><th>之前异常周期</th><th>异常开始周期</th><th>冻结恢复阈值</th></tr></thead><tbody>${recovered.map(row => `<tr><td class="product-cell"><strong>${escapeHtml(product(row.asin).name || row.asin)}</strong><small>${escapeHtml(row.asin)}${row.lifecycle_source === "legacy" ? " · 旧版记录" : ""}</small></td><td>${fmtNumber(row.cycle)}</td><td>${escapeHtml(row.date)}</td><td>${fmtNumber(row.previous_cycle)}</td><td>${fmtNumber(row.opened_cycle)}</td><td>${fmtRate(row.recovery_threshold_cvr)}</td></tr>`).join("")}</tbody></table></div>` : empty("暂无指标恢复记录");
+  const records = recovered.length ? `<div class="table-scroll"><table aria-label="指标恢复记录"><thead><tr><th>商品 / ASIN</th><th>恢复周期</th><th>日期</th><th>之前异常周期</th><th>异常开始周期</th><th>冻结恢复阈值</th></tr></thead><tbody>${recovered.map(row => `<tr><td class="product-cell">${productWithPhoto(row.asin, `<strong>${escapeHtml(product(row.asin).name || row.asin)}</strong><small>${escapeHtml(row.asin)}${row.lifecycle_source === "legacy" ? " · 旧版记录" : ""}</small>`)}</td><td>${fmtNumber(row.cycle)}</td><td>${escapeHtml(row.date)}</td><td>${fmtNumber(row.previous_cycle)}</td><td>${fmtNumber(row.opened_cycle)}</td><td>${fmtRate(row.recovery_threshold_cvr)}</td></tr>`).join("")}</tbody></table></div>` : empty("暂无指标恢复记录");
   let detail = panel("复诊详情", empty("暂无历史诊断可比较"));
   if (result) {
     const changes = listOf(result.revisions).map(item => `<article class="detail-card"><div class="between"><h3>${escapeHtml(item.label || dimensions[item.dimension] || "候选原因")}</h3>${stateTag(revisions, item.change)}</div>${item.reason ? `<p>${escapeHtml(item.reason)}</p>` : ""}</article>`).join("");
     const same = allHistory().filter(item => item.asin === result.asin && item.id !== result.id);
-    detail = `<div class="detail-stack">${panel(escapeHtml(product(result.asin).name || result.asin), resultHeader(result), `${escapeHtml(result.asin)} · ${escapeHtml(fmtTime(result.created_at))}`, `<a class="button small" href="#decisions/${encodeURIComponent(result.id)}">查看完整结论 ${icon("next", 14)}</a>`)}
+    detail = `<div class="detail-stack">${panel(productWithPhoto(result.asin, escapeHtml(product(result.asin).name || result.asin)), resultHeader(result), `${escapeHtml(result.asin)} · ${escapeHtml(fmtTime(result.created_at))}`, `<a class="button small" href="#decisions/${encodeURIComponent(result.id)}">查看完整结论 ${icon("next", 14)}</a>`)}
       ${panel("结论变化", changes || empty("该记录没有可比较的结论变化。"), "根据本次调查取得的可比证据，保留、修正或推翻历史判断。")}
       ${panel("同商品诊断记录", recordList("history", result, same), "按周期查看同一 ASIN 的其他诊断。", "", false)}</div>`;
   }
@@ -817,9 +853,21 @@ document.addEventListener("click", event => {
   if (button.dataset.command === "copy-debug") copyDebug(button.closest(".debug-field").querySelector("code"));
   if (button.dataset.command === "monitor") mutate("monitor", {});
   if (button.dataset.command === "advance") mutate("advance", {});
+  if (button.dataset.productPhoto) openProductPhoto(button.dataset.productPhoto);
+  if (button.dataset.command === "close-product-photo") productPhotoDialog.close();
   if (button.dataset.diagnose) diagnose(button.dataset.diagnose);
   if (button.dataset.page) { view.page = Number(button.dataset.page); updateProducts(); }
 });
+
+document.addEventListener("load", event => {
+  if (event.target.matches?.("[data-product-photo-image]") && event.target.naturalWidth) {
+    event.target.parentElement.classList.add("has-photo");
+  }
+}, true);
+productPhotoDialog.addEventListener("click", event => {
+  if (event.target === productPhotoDialog) productPhotoDialog.close();
+});
+productPhotoDialog.addEventListener("close", () => productPhotoPreview.replaceChildren());
 
 document.addEventListener("toggle", event => {
   const details = event.target;
@@ -828,7 +876,7 @@ document.addEventListener("toggle", event => {
 
 function storeDraft(event) {
   const field = event.target;
-  if (field.id === "product-search") { view.query = field.value; view.page = 1; updateProducts(); }
+  if (field.id === "product-search" && view.query !== field.value) { view.query = field.value; view.page = 1; updateProducts(); }
   if (field.id === "product-filter") { view.status = field.value; view.page = 1; updateProducts(); }
   const formId = field.form?.getAttribute("id");
   if (formId === "manual-form" && field.name === "asin") view.manualAsin = field.value;
