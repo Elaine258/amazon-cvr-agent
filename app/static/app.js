@@ -57,6 +57,8 @@ const sufficiencyLabels = {supporting: ["有支持证据", "good"], insufficient
 const count = new Intl.NumberFormat("zh-CN");
 const percent = new Intl.NumberFormat("zh-CN", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const main = document.querySelector("#main");
+const topbar = document.querySelector(".topbar");
+const stickyRecordBreakpoint = window.matchMedia("(min-width: 691px)");
 const productPhotoDialog = document.querySelector("#product-photo-dialog");
 const productPhotoPreview = document.querySelector("#product-photo-preview");
 const view = {
@@ -177,10 +179,13 @@ function render() {
   const previousDebug = main.querySelector("[data-llm-debug-id]");
   const previousComparison = main.querySelector("[data-vision-compare]");
   const previousTrace = main.querySelector("[data-agent-trace]");
+  const previousRecords = main.querySelector("[data-sticky-records]");
+  const listScroll = previousRecords?.querySelector(".listbox")?.scrollTop;
   const focused = document.activeElement;
   if (section !== "agent") view.agentTrace = null;
   main.innerHTML = `<div class="stack">${jobNote}${pages[section](id)}</div>`;
   if (previousTrace) restoreTraceInteraction(previousTrace, main.querySelector("[data-agent-trace]"), focused);
+  restoreStickyRecordList(previousRecords, listScroll, focused);
   const nextDebug = main.querySelector("[data-llm-debug-id]");
   if (nextDebug && previousDebug?.dataset.llmDebugId === nextDebug.dataset.llmDebugId) {
     nextDebug.replaceWith(previousDebug);
@@ -321,6 +326,43 @@ function recordList(page, selected, records = allHistory()) {
       : link;
   });
   return `<div class="listbox" aria-label="诊断记录">${recordLinks.join("")}</div>`;
+}
+
+function stickyRecordSplit(page, title, selected, detail, description = "") {
+  return `<div class="split"><div class="sticky-records" data-sticky-records="${page}">
+    ${panel(title, recordList(page, selected), description, "", false)}
+  </div>${detail}</div>`;
+}
+
+function updateStickyRecordPosition() {
+  const records = main.querySelector("[data-sticky-records]");
+  if (!records || !stickyRecordBreakpoint.matches) return;
+  // The split starts below the page heading. Account for the space it uses before the list sticks.
+  const top = `${Math.max(0, Math.ceil(records.parentElement.getBoundingClientRect().top))}px`;
+  if (records.style.getPropertyValue("--record-split-top") !== top) {
+    records.style.setProperty("--record-split-top", top);
+  }
+}
+
+function restoreStickyRecordList(previous, scrollTop, focused) {
+  const records = main.querySelector("[data-sticky-records]");
+  if (!records) return;
+  updateStickyRecordPosition();
+  const list = records.querySelector(".listbox");
+  if (!list) return;
+  const sameList = previous?.dataset.stickyRecords === records.dataset.stickyRecords;
+  if (sameList && Number.isFinite(scrollTop)) list.scrollTop = scrollTop;
+
+  const selected = list.querySelector('.record[aria-current="true"]');
+  if (selected && (!sameList || selected.hash !== previous.querySelector('.record[aria-current="true"]')?.hash)) {
+    const row = selected.getBoundingClientRect();
+    const visible = list.getBoundingClientRect();
+    if (row.top < visible.top) list.scrollTop += row.top - visible.top;
+    else if (row.bottom > visible.bottom) list.scrollTop += row.bottom - visible.bottom;
+  }
+  if (sameList && previous.contains(focused) && focused.matches("a.record")) {
+    Array.from(list.querySelectorAll("a.record")).find(link => link.hash === focused.hash)?.focus({preventScroll: true});
+  }
 }
 
 function resultHeader(result) {
@@ -635,7 +677,7 @@ function agent(id) {
     detail = panel("调查详情", empty("在异常管理中心发起诊断，或扫描商品池以触发自动诊断。"));
   }
   return `${heading("Agent 诊断中心", "跟踪调查进度，检查每次工具调用和取得的证据。", active && id ? '<a class="button" href="#agent">查看进行中任务</a>' : modelTag(view.state.model_mode))}
-    <div class="split">${panel("诊断记录", recordList("agent", result), "选择商品查看单次调查。", "", false)}${detail}</div>`;
+    ${stickyRecordSplit("agent", "诊断记录", result, detail, "选择商品查看单次调查。")}`;
 }
 
 function bulletList(items, fallback) {
@@ -684,7 +726,7 @@ function decisionPage(id) {
       ${panel("人工决策", form, "保存经营判断，以便后续周期复诊时查阅。")}</div>`;
   }
   return `${heading("决策辅助中心", "核对候选原因与证据，记录对行动建议的处理决定。")}
-    <div class="split">${panel("可审阅诊断", recordList("decisions", result), "", "", false)}${detail}</div>`;
+    ${stickyRecordSplit("decisions", "可审阅诊断", result, detail)}`;
 }
 
 function historyPage(id) {
@@ -995,6 +1037,12 @@ document.addEventListener("submit", event => {
   if (formId === "vision-compare-form") compareVision(form, data);
 });
 
+new ResizeObserver(() => {
+  main.style.setProperty("--topbar-height", `${Math.ceil(topbar.getBoundingClientRect().height)}px`);
+  updateStickyRecordPosition();
+}).observe(topbar);
+window.addEventListener("scroll", updateStickyRecordPosition, {passive: true});
+window.addEventListener("resize", updateStickyRecordPosition);
 window.addEventListener("hashchange", render);
 render();
 refresh(true);

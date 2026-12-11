@@ -70,7 +70,7 @@ small { font-size: 12px; }
 .link-button { padding: 2px 0; border: 0; background: transparent; color: var(--accent); text-align: left; font-weight: 650; white-space: nowrap; }
 .link-button:hover, .text-link:hover { text-decoration: underline; }
 .icon { flex: 0 0 auto; vertical-align: middle; }
-.main { width: 100%; max-width: 1720px; margin: 0 auto; padding: 26px 28px 38px; }
+.main { --main-bottom-space: 38px; width: 100%; max-width: 1720px; margin: 0 auto; padding: 26px 28px var(--main-bottom-space); }
 .stack { display: grid; gap: 17px; }
 .section-title, .panel-head, .between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .section-title { align-items: flex-end; }
@@ -143,6 +143,16 @@ tbody tr:last-child td { border-bottom: 0; }
 .filters .input { width: 185px; }
 .split { display: grid; grid-template-columns: minmax(235px, .65fr) minmax(0, 1.7fr); gap: 13px; align-items: start; }
 .listbox { padding: 0 10px 10px; max-height: 600px; overflow: auto; }
+@media (min-width: 691px) {
+  .sticky-records { --record-sticky-top: calc(var(--topbar-height, 65px) + 13px); position: sticky; top: var(--record-sticky-top); }
+  .sticky-records > .panel {
+    display: flex;
+    flex-direction: column;
+    max-height: max(0px, calc(100dvh - max(var(--record-sticky-top), var(--record-split-top, 0px)) - var(--main-bottom-space)));
+  }
+  .sticky-records .panel-head { flex: none; }
+  .sticky-records .listbox { min-height: 0; max-height: none; }
+}
 .record { display: grid; gap: 5px; width: 100%; padding: 9px 8px; border-radius: 7px; color: var(--text); background: transparent; border: 1px solid transparent; text-align: left; min-width: 0; }
 .record small { color: var(--quiet); }
 .record + .record { margin-top: 3px; }
@@ -242,7 +252,7 @@ details summary { color: var(--accent); font-weight: 650; font-size: 12px; }
   .topbar { position: static; padding-inline: 11px; min-height: 51px; }
   .breadcrumb > :not(strong) { display: none; }
   .cycle-chip { display: none; }
-  .main { padding: 16px 10px 26px; }
+  .main { --main-bottom-space: 26px; padding: 16px 10px var(--main-bottom-space); }
   .dashboard-grid, .split { grid-template-columns: 1fr; }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpi-card { min-height: 99px; }
