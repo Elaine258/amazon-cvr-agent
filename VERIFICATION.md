@@ -1,4 +1,34 @@
-# V1.0 第一轮产品验收报告
+# Amazon CVR Agent 验证记录
+
+## 当前 main 离线回归
+
+2026-12-12（北京时间），对产品代码 [`76f9ea6`](https://github.com/Elaine258/amazon-cvr-agent/commit/76f9ea6cdb5822a3b0d326ceee24ddb848b2809a) 重新验证。工作台和 Eval 使用模拟经营数据，模型网络请求为 0。最终产品人工验收仍待完成。最新归档的真实模型结果见[最终版本回归](#最终版本回归)。
+
+| 范围 | 实际结果 |
+| --- | --- |
+| 自动化测试 | **95/95 通过**。覆盖监控、调度、诊断、模型模拟传输、本地 API、历史样本与逐日趋势。 |
+| 前端语法检查 | `node --check app/static/app.js` 通过。 |
+| 原案例 fixture Eval | **19/19**。校准 4/4、回归 9/9、原留出切分 6/6。 |
+| 冻结补充案例 fixture Eval | **2/2**。已知不适用维度与运行时数据源故障。 |
+| Decision Eval 离线重评分 | 使用 2026-12-10 归档的真实诊断输入和已冻结评分表，交付建议与纯规则重放均为 **4/4**，汇总与原报告一致。 |
+| 工作台交互 | 2026-12-11 浏览器验证过缩略图、执行轨迹、粘性列表、逐日 CVR 悬浮和推进周期。本轮用隔离服务更新界面截图。 [本地记录](LOCAL_VERIFICATION.md#当前-main-离线验收) |
+
+```powershell
+python -B -X utf8 -m unittest discover -s tests
+node --check app/static/app.js
+python -B -X utf8 -m app.evaluation --mode fixture --split all --output data/eval-fixture.json
+python -B -X utf8 -m app.evaluation --mode fixture --split all --case-file eval_r5_cases.json --output data/eval-fixture-supplemental.json
+python -B -X utf8 -m app.decision_evaluation --input docs/eval/qwen4-max/final/eval-qwen4-max-final-full.json --output data/decision-eval-replay.json
+```
+
+## 当前版本与问题状态
+
+2026-12-12 核对远端标签和 GitHub Issues。唯一的标签 [`v1.0.0-alpha`](https://github.com/Elaine258/amazon-cvr-agent/tree/v1.0.0-alpha) 指向 2026-12-09 的初始提交 `f64013b`。当前 `main` 上的开发版本列在 [CHANGELOG 的 Unreleased](CHANGELOG.md#unreleased)。仓库暂无 GitHub Release。
+
+- **#1–#9** 在 GitHub 为 Closed / Completed。此前单独跟踪行动建议质量和真实模型 Eval 的 #4、#5 亦为该状态。 [已关闭 Issues](https://github.com/Elaine258/amazon-cvr-agent/issues?q=is%3Aissue%20is%3Aclosed)
+- **#10** 仍为 Open。主图对比与经营调查共享预算，明显视觉问题可能因调用时机而未触发视觉调查。 [Issue #10](https://github.com/Elaine258/amazon-cvr-agent/issues/10)
+
+## 第一轮产品验收
 
 2026-12-08。离线验收通过。原有 28 项以及新增 14 项自动化测试均已执行，合计 42 项通过。本地工作台另完成浏览器复验。真实模型实测按本轮确认延期，外部模型调用尝试为 0。
 
@@ -53,7 +83,7 @@ python -B -X utf8 -m app.evaluation --mode fixture --split all --output data/eva
 
 2026-12-09 为 `v1.0.0-alpha` 重新运行全套测试，42 项通过，前端语法检查通过。fixture Eval 复跑 19/19 通过，分组为校准集 4/4、回归集 9/9、留出集 6/6。外部模型请求为 0。
 
-按 README 的启动命令使用全新临时 SQLite 数据库，在第 12 期完成首次扫描，验证商品池包含 100 个 ASIN 与 7 个异常。README 两张运行截图取自该工作台的经营监控页与诊断证据页。
+按 README 的启动命令使用全新临时 SQLite 数据库，在第 12 期完成首次扫描，验证商品池包含 100 个 ASIN 与 7 个异常。当时 README 的两张运行截图取自该工作台的经营监控页与诊断证据页。
 
 ## qwen4-max 真实模型校准归档
 
@@ -124,7 +154,7 @@ Routing Eval、Path Eval 和边界处理均为 4/4，Evidence Eval 为 3/3。低
 | `holdout-justified-stop` | Evidence、Path、Boundary | 已查询 4 个可用维度，第 5 次响应解析失败，未形成库存支持及竞品来源延期的可验证终态。 |
 | `holdout-tool-unavailable` | Routing | 价格工具的源查询失败后，第 2 次模型响应解析也失败，剩余四个维度未尝试。`failed` 终态符合边界预期。 |
 
-本轮重跑原有 **42 项自动化测试，全部通过**，前端语法检查通过。回归与留出原始报告经脱敏检查后保留原始内容，独立 Trace 加入逐例统计和失败分类。真实模型能力基线等待产品验收。 [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5)
+本轮重跑原有 **42 项自动化测试，全部通过**，前端语法检查通过。回归与留出原始报告经脱敏检查后保留原始内容，独立 Trace 加入逐例统计和失败分类。真实模型能力基线在该轮结束时等待产品验收。 [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5)
 
 ## 第四轮模型交互可靠性验证
 
@@ -189,7 +219,7 @@ Trace 区分 HTTP、连接、超时、API 封装、空内容、JSON 语法、服
 - **模型协议失败** 1 次，已恢复。`holdout-tool-unavailable` 的第 6 次请求返回 `finish_reason=stop`，停止延期项在 `$.stop.deferred[0].proof_id` 未通过本地字段校验。第 7 次请求完成有限重试，该案例通过原评分。
 - **业务工作流或推理失分** 2 个案例。`reg-missing-evidence` 调用了预检已知不可用的 5 个维度，未走预期的获准提前停止，Routing 与 Path 未通过。工具调用仍在引擎硬上限内。`reg-retain` 完成工具覆盖并通过 Evidence、History，最终输出 `partial`，Boundary 要求 `completed`。
 
-原有 42 项与新增 18 项模型协议和重试测试共 **60/60 通过**，前端语法检查通过。完整报告与 Trace 保留 19 个案例及两项失败，四阶段归档均位于独立 `r4` 目录。第 4、5、7 项 Issue 继续等待产品验收。 [第四轮完整 Eval](docs/eval/qwen4-max/r4/eval-qwen4-max-r4-full.json) · [完整 Trace 与逐例对比](docs/eval/qwen4-max/r4/trace-qwen4-max-r4-full.json) · [响应可观测性 Issue #7](https://github.com/Elaine258/amazon-cvr-agent/issues/7)
+原有 42 项与新增 18 项模型协议和重试测试共 **60/60 通过**，前端语法检查通过。完整报告与 Trace 保留 19 个案例及两项失败，四阶段归档均位于独立 `r4` 目录。该轮结束时，第 4、5、7 项 Issue 继续等待产品验收。 [第四轮完整 Eval](docs/eval/qwen4-max/r4/eval-qwen4-max-r4-full.json) · [完整 Trace 与逐例对比](docs/eval/qwen4-max/r4/trace-qwen4-max-r4-full.json) · [响应可观测性 Issue #7](https://github.com/Elaine258/amazon-cvr-agent/issues/7)
 
 ## 第五轮诊断收尾与 Decision Eval
 
@@ -243,11 +273,11 @@ Trace 区分 HTTP、连接、超时、API 封装、空内容、JSON 语法、服
 | 实际交付（模型和规则兜底） | 3/4 | 3/4 | 3/4 | 4/4 |
 | 纯规则重放 | 3/4 | 3/4 | 3/4 | 4/4 |
 
-两组均在综合阶段被中断的多因素场景失去行动合理性和优先级分数，证据不足场景的人工补数建议通过三个维度。四例共提交 5 项模型提案，3 项通过校验，2 项因 `unverified_evidence` 被拒。实际交付共 5 项建议，模型贡献 3 项，规则兜底 2 项（40%）。样本保留了上游诊断失败的影响，尚不足以判定哪种建议来源具有更高质量。模型协议可观测性验收由 Issue #7 记录，行动质量和完整模型验收由 Issue #4、#5 继续跟踪。 [Decision Eval 明细](docs/eval/qwen4-max/r5/decision-eval-qwen4-max-r5.json) · [Issue #4](https://github.com/Elaine258/amazon-cvr-agent/issues/4) · [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5) · [Issue #7](https://github.com/Elaine258/amazon-cvr-agent/issues/7)
+两组均在综合阶段被中断的多因素场景失去行动合理性和优先级分数，证据不足场景的人工补数建议通过三个维度。四例共提交 5 项模型提案，3 项通过校验，2 项因 `unverified_evidence` 被拒。实际交付共 5 项建议，模型贡献 3 项，规则兜底 2 项（40%）。样本保留了上游诊断失败的影响，尚不足以判定哪种建议来源具有更高质量。第五轮后，模型协议可观测性验收由 Issue #7 记录，行动质量和完整模型验收当时由 Issue #4、#5 继续跟踪。 [Decision Eval 明细](docs/eval/qwen4-max/r5/decision-eval-qwen4-max-r5.json) · [Issue #4](https://github.com/Elaine258/amazon-cvr-agent/issues/4) · [Issue #5](https://github.com/Elaine258/amazon-cvr-agent/issues/5) · [Issue #7](https://github.com/Elaine258/amazon-cvr-agent/issues/7)
 
 ## 最终版本回归
 
-2026-12-10（北京时间），对照已验收代码 `829a6c6b842ef5f521661902b0eca0e93d0792f7` 及第五轮真实模型报告。原 19 例、两个补充案例、Decision Eval 判据和历史报告均保留。诊断回归使用 `qwen4-max` 非思考模式，视觉开关关闭。原留出切分用于纵向回归，内部案例此前已查阅。单次诊断预算仍为 7 次模型、5 次工具、30 秒、USD 0.10。 **93/93 自动化测试通过**，包含原 88 项和新增 5 项。前端语法检查通过。
+2026-12-10（北京时间），最终模型回归候选代码为 [`efe2c26`](https://github.com/Elaine258/amazon-cvr-agent/commit/efe2c26cea0e876a7c1d71be2aefabe54beba188)。对照已验收代码 `829a6c6b842ef5f521661902b0eca0e93d0792f7` 及第五轮真实模型报告。原 19 例、两个补充案例、Decision Eval 判据和历史报告均保留。诊断回归使用 `qwen4-max` 非思考模式，视觉开关关闭。原留出切分用于纵向回归，内部案例此前已查阅。单次诊断预算仍为 7 次模型、5 次工具、30 秒、USD 0.10。 **93/93 自动化测试通过**，包含原 88 项和新增 5 项。前端语法检查通过。
 
 ### 诊断与协议
 
